@@ -22,7 +22,17 @@ The two-Device convergence test can target any running server:
 QUIRE_URL=http://localhost:8080 QUIRE_ADMIN_TOKEN=<token> cargo test -p quire-server --test convergence_http -- --nocapture
 ```
 
+Set `QUIRE_WEB_URL` too when the web UI sits elsewhere, as on the homelab where Cloudflare Access guards it on the public hostname.
+
 Verified 2026-11-27 against the Docker image (46 MB, distroless, runs as uid 65532, ~6 MiB RAM idle): three convergence runs back to back on one volume, the S3 chunk script, and another run after a container restart.
+
+## Deployment (homelab)
+
+- Stack `quire` in `homelab-stacks` (`quire/compose.yaml`), deployed by Portainer on push. Data in `~/services/quire/{db,files,covers}`; the admin token is in `~/services/quire/.admin-token` (mode 600) and in the stack's env.
+- Image: `quire-server:local`, built on the homelab from this folder (`docker build -t quire-server:local .`) until the GitHub Actions image on ghcr.io is published from master and pullable.
+- `https://quire.homelab.rebbin.dev`: through the tunnel and Caddy. Cloudflare Access (`cloudflare-infra`, "Quire Server") guards the web UI; `/api` and `/healthz` bypass it, since Devices authenticate with their own tokens.
+- `https://quire.homelab-internal.rebbin.dev`: LAN only, Caddy with Let's Encrypt. Its vhost adds the TLS 1.2 suite `ECDHE_ECDSA_AES_128_CBC_SHA` for the Fidibook (see S1 in [spikes.md](../docs/sync/spikes.md)).
+- Verified 2026-11-27: convergence test over both hostnames, S3 through the tunnel, S1 from the Fidibook. The test data was wiped afterwards.
 
 Pairing and web sign-in are rate-limited per client IP: 5 wrong codes or wrong tokens per minute (30 in all). Successful ones don't count.
 

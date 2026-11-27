@@ -1,5 +1,5 @@
 //! Test harness: a quire-server in-process on a temp dir, or an external one via `QUIRE_URL` +
-//! `QUIRE_ADMIN_TOKEN` (e.g. the Docker container). Talks to it only over HTTP.
+//! `QUIRE_ADMIN_TOKEN` (e.g. the Docker container), with `QUIRE_WEB_URL` for the web UI if it lives elsewhere. Talks to it only over HTTP.
 #![allow(dead_code)]
 
 use quire_server::{AppState, Config, Shared};
@@ -82,16 +82,21 @@ pub fn bytes(method: &str, url: &str, token: &str, body: &[u8], headers: &[(&str
 }
 
 impl Server {
+    /// The web UI's base: `QUIRE_WEB_URL` when the public host puts the web UI behind Cloudflare Access.
+    fn web(&self) -> String {
+        std::env::var("QUIRE_WEB_URL").map_or_else(|_| self.url.clone(), |u| u.trim_end_matches('/').into())
+    }
+
     /// Sign in to the web UI; returns the session cookie.
     pub fn login(&self) -> String {
-        let res = agent().post(&format!("{}/login", self.url)).send_form(&[("token", &self.admin)]).unwrap();
+        let res = agent().post(&format!("{}/login", self.web())).send_form(&[("token", &self.admin)]).unwrap();
         assert_eq!(res.status(), 303);
         res.header("set-cookie").unwrap().split(';').next().unwrap().to_string()
     }
 
     /// Get a pairing code from the web UI, as a person would.
     pub fn pairing_code(&self) -> String {
-        let html = agent().post(&format!("{}/pairing-codes", self.url)).set("Cookie", &self.login()).call().unwrap().into_string().unwrap();
+        let html = agent().post(&format!("{}/pairing-codes", self.web())).set("Cookie", &self.login()).call().unwrap().into_string().unwrap();
         let at = html.find(r#"class="code">"#).expect("code on page") + 13;
         html[at..at + 9].to_string()
     }

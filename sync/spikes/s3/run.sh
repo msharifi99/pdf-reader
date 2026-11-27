@@ -1,14 +1,15 @@
 #!/bin/sh
 # Spike S3: push one full 32 MiB upload chunk through <base-url> and check it arrives intact.
-# Usage: sh sync/spikes/s3/run.sh <base-url> <admin-token>
+# Usage: sh sync/spikes/s3/run.sh <base-url> <admin-token> [<web-ui-url>]
+# <web-ui-url> (default <base-url>) is where to sign in and get a pairing code, for when Access guards the web UI.
 # Pairs a throwaway Device "s3-spike" through the web UI (revoke it afterwards on the Devices page).
 set -eu
-BASE=${1:?base url}; ADMIN=${2:?admin token}
+BASE=${1:?base url}; ADMIN=${2:?admin token}; WEB=${3:-$BASE}
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 CHUNK=$((32 * 1024 * 1024))
 
-curl -fsS -c "$W/jar" --data-urlencode "token=$ADMIN" -o /dev/null "$BASE/login"
-CODE=$(curl -fsS -b "$W/jar" -X POST "$BASE/pairing-codes" | grep -o 'class="code">[A-Z0-9-]*' | cut -d'>' -f2)
+curl -fsS -c "$W/jar" --data-urlencode "token=$ADMIN" -o /dev/null "$WEB/login"
+CODE=$(curl -fsS -b "$W/jar" -X POST "$WEB/pairing-codes" | grep -o 'class="code">[A-Z0-9-]*' | cut -d'>' -f2)
 TOKEN=$(curl -fsS -H 'Content-Type: application/json' -d "{\"code\":\"$CODE\",\"device_name\":\"s3-spike\",\"kind\":\"desktop\"}" "$BASE/api/v1/pair" | sed 's/.*"token":"\([0-9a-f]*\)".*/\1/')
 AUTH="Authorization: Bearer $TOKEN"
 

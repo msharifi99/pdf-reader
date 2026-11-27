@@ -4,24 +4,24 @@
 
 - `platform-default`: `HttpsURLConnection` as the app would get it with no setup.
 - `tls12+system-roots`: TLS 1.1/1.2 switched on (API 16–19 ship them off), system trust store.
-- `tls12+bundled-roots`: TLS 1.1/1.2 on, trusting only `roots.pem` (ISRG Root X1/X2, GTS Root R1/R3/R4, taken from Mozilla's bundle via `certifi`).
+- `tls12+bundled-roots`: TLS 1.1/1.2 on, trusting only `roots.pem`: ISRG Root X1, ISRG Root X2, GTS Root R1, GTS Root R3, GTS Root R4, in that order, taken from Mozilla's bundle via `certifi`. The file has no comment lines because Android 4.2's PEM parser rejects them ("Unsupported encoding").
 
 It runs as a plain dex under `dalvikvm` from `adb shell`, so it uses the same `javax.net.ssl` stack as the app without installing anything.
 
 ## Steps
 
-```powershell
-adb devices                                   # the Fidibook must be listed; turn on Wi-Fi on it
+From Git Bash (`MSYS_NO_PATHCONV=1` stops it from rewriting the device paths):
+
+```sh
+export MSYS_NO_PATHCONV=1
+adb devices                                   # the Fidibook must be listed, with Wi-Fi on (it switches Wi-Fi off when idle)
 sh sync/spikes/s1/build.sh                    # only if S1.java changed; s1.jar is committed
-adb push sync/spikes/s1/s1.jar /data/local/tmp/
-adb push sync/spikes/s1/roots.pem /data/local/tmp/
+adb push sync/spikes/s1/s1.jar sync/spikes/s1/roots.pem /data/local/tmp/
 adb shell date                                # TLS fails if the clock is years off; note it
-adb shell "dalvikvm -cp /data/local/tmp/s1.jar S1 /data/local/tmp/roots.pem https://homelab.rebbin.dev/ https://homelab-internal.rebbin.dev/" > s1-result.txt
+adb shell "mkdir -p /data/local/tmp/dalvik-cache; ANDROID_DATA=/data/local/tmp dalvikvm -cp /data/local/tmp/s1.jar S1 /data/local/tmp/roots.pem https://quire.homelab.rebbin.dev/healthz https://quire.homelab-internal.rebbin.dev/healthz"
 ```
 
-Until the Quire Server is deployed, `homelab.rebbin.dev` and `homelab-internal.rebbin.dev` stand in for the `quire.` names. They serve the same certificate chains (public: Cloudflare edge, Google Trust Services WE1 → GTS Root R4; LAN: Caddy, Let's Encrypt YE2 → Root YE → ISRG Root X2 → X1). After deployment, rerun with `https://quire.homelab.rebbin.dev/healthz https://quire.homelab-internal.rebbin.dev/healthz`.
-
-The internal hostname only resolves on the home network: run that line with the Fidibook on home Wi-Fi.
+`ANDROID_DATA` points `dalvikvm` at a writable dalvik-cache; without it the class isn't found. The internal hostname only resolves on the home network.
 
 ## Reading the result
 

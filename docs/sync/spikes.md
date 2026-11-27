@@ -35,29 +35,43 @@ Character counts inside matching EPUB spine items differ by up to ~0.6 % (whites
 3. **AZW3 (KF8-only files) can't be opened on the e-ink app** with MuPDF 1.27.1: it shows a blank page. Until that changes, the e-ink app should mark KF8-only books "Can't open on this Device" (user story 27). Combined MOBI6+KF8 files may still open through their MOBI6 part; worth a check with a real Kindle file in phase 3.
 4. **FBZ** needs unzipping on e-ink before MuPDF opens it.
 
-## S3: a 32 MiB chunk through the Cloudflare tunnel — script ready, run pending
+## S3: a 32 MiB chunk through the Cloudflare tunnel — passes (2026-11-27)
 
 **Question.** Does one 32 MiB `PUT /api/v1/uploads/{id}/chunks/{n}` body pass through Cloudflare (100 MB request limit on the free plan), the tunnel and Caddy?
 
-**Script.** `sh sync/spikes/s3/run.sh <base-url> <admin-token>` pairs a throwaway Device through the web UI, uploads a random 32 MiB "PDF" as one chunk, completes the upload, downloads it back and compares SHA-256. It prints the HTTP status, time and throughput of the chunk.
+**Script.** `sh sync/spikes/s3/run.sh <base-url> <admin-token> [<web-ui-url>]` pairs a throwaway Device "s3-spike" through the web UI, uploads a random 32 MiB "PDF" as one chunk, completes the upload, downloads it back and compares SHA-256. `<web-ui-url>` is where it signs in for the pairing code; on the public hostname the web UI is behind Cloudflare Access, so it pairs over the LAN hostname.
 
-**Done so far.** Against a local `quire-server` (release build): `HTTP 204, 33554432 bytes`, `S3 PASS: 32 MiB chunk round-tripped intact`. The same run passed against the Docker image (`quire-server:local`, 2026-11-27). That proves the server side, the body limit (`DefaultBodyLimit` 33 MiB on the chunk route) and the script.
+**Result.** Against the deployed server (`quire` stack on the homelab), through the tunnel:
 
-**Not done.** The run through the real tunnel needs the server reachable at `quire.homelab.rebbin.dev`, which means deploying the stack (`homelab-stacks`) and adding the hostname and Access bypass for `/api/*` (`cloudflare-infra`). Both wait for the user's go-ahead. A no-config alternative is a Cloudflare quick tunnel (`cloudflared tunnel --url http://localhost:8080`), which tests Cloudflare's edge limits but not this zone's settings or Caddy; it needs `cloudflared` installed locally.
+```
+sh sync/spikes/s3/run.sh https://quire.homelab.rebbin.dev <token> https://quire.homelab-internal.rebbin.dev
+HTTP 204, 33554432 bytes in 4.53s (7403774 B/s)
+S3 PASS: 32 MiB chunk round-tripped intact
+```
 
-Then: `sh sync/spikes/s3/run.sh https://quire.homelab.rebbin.dev <token>` and record the line here.
+So 32 MiB chunks stay. Earlier runs against a local release build and the Docker image passed too. The two-Device convergence test (`convergence_http`) also passed against the deployed server, over the LAN hostname and through the tunnel.
 
-## S1: HTTPS from the Fidibook (Android 4.2) — client ready, needs the device
+## S1: HTTPS from the Fidibook (Android 4.2) — passes, with conditions (2026-11-27)
 
 **Question.** Can Android 4.2 (API 17) make HTTPS calls to both hostnames?
 
-**What the hosts serve today** (checked from the PC, 2026-11-27):
+**Client.** `sync/spikes/s1/S1.java`, built to `s1.jar` (a dex for `dalvikvm`, so nothing is installed). It tries each URL three ways: platform defaults; TLS 1.1/1.2 on with system roots; TLS 1.1/1.2 on with only the bundled `roots.pem` (ISRG Root X1/X2, GTS Root R1/R3/R4). Steps: [`sync/spikes/s1/README.md`](../../sync/spikes/s1/README.md).
 
-- `homelab.rebbin.dev` (Cloudflare edge): ECDSA leaf ← Google Trust Services **WE1** ← **GTS Root R4**, cross-signed by GlobalSign Root CA. TLS 1.3 preferred; Cloudflare still offers TLS 1.2.
-- `homelab-internal.rebbin.dev` (Caddy, Let's Encrypt): ECDSA leaf ← **YE2** ← **ISRG Root YE** ← **ISRG Root X2** ← **ISRG Root X1**.
+**Result** (Fidibook FB-HA, Android 4.2, on home Wi-Fi):
 
-Android 4.2 has none of the ISRG roots and ships TLS 1.1/1.2 switched off. The public chain might validate through the GlobalSign cross-sign if the device's store still has that root; the LAN chain can't without bundled roots.
+| URL | platform default | TLS 1.2 + system roots | TLS 1.2 + bundled roots |
+|---|---|---|---|
+| `https://quire.homelab.rebbin.dev/healthz` (Cloudflare edge) | OK, `ECDHE_RSA_AES_128_CBC_SHA` | OK, `ECDHE_ECDSA_AES_128_CBC_SHA` | OK |
+| `https://quire.homelab-internal.rebbin.dev/healthz` (Caddy) | FAIL: no shared protocol (client offers TLS 1.0 at most) | FAIL: trust anchor not found | **OK**, `ECDHE_ECDSA_AES_128_CBC_SHA`, chain to ISRG Root X1 |
+| `https://homelab-internal.rebbin.dev/` (Caddy, Go default ciphers; control) | FAIL | FAIL: no shared cipher | FAIL: no shared cipher |
 
-**Client.** `sync/spikes/s1/S1.java`, built to `s1.jar` (a dex for `dalvikvm`, so nothing is installed). It tries each URL three ways: platform defaults; TLS 1.1/1.2 on with system roots; TLS 1.1/1.2 on with only the bundled `roots.pem` (ISRG Root X1/X2, GTS Root R1/R3/R4, from Mozilla's bundle). Steps and how to read the output: [`sync/spikes/s1/README.md`](../../sync/spikes/s1/README.md).
+Why:
 
-**Result.** Pending: no device was attached (`adb devices` empty).
+- **Public host:** the chain validates through GlobalSign Root CA (the cross-sign of GTS Root R4), which Android 4.2 still trusts, and Cloudflare's edge still offers CBC-SHA suites on TLS 1.0–1.2. It works with no setup at all.
+- **LAN host:** three things are missing on stock Android 4.2. TLS 1.1/1.2 are off by default. The ISRG roots are not in the store. And the device's TLS 1.2 suites are CBC-SHA or RC4 only (AES-GCM arrived in API 20), while Caddy's Go defaults are GCM/ChaCha20 only. Checked from the PC: `openssl s_client -tls1_2 -cipher ECDHE-ECDSA-AES128-SHA` got alert 40 before the fix.
+
+**Decisions this leads to.**
+
+1. The e-ink client (phase 3) uses its own `SSLSocketFactory`: TLS 1.2 switched on, and a trust manager over the bundled `roots.pem` (ISRG X1/X2 and the GTS roots). It uses it for both hostnames; the public one passes with it too.
+2. The LAN vhost for `quire.homelab-internal.rebbin.dev` in Caddy adds one TLS 1.2 suite, `TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA`, to Go's defaults. TLS 1.3 clients are unaffected, and other vhosts keep the defaults. This is live on the homelab (Caddyfile, not in git).
+3. The PRD's Risk 1 fallback (a LAN-only plain-HTTP listener) is not needed.
