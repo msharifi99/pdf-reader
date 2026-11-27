@@ -103,8 +103,10 @@ Against the deployed server (public host for the PC; the Fidibook on Wi-Fi), wit
   a collection from the web UI reached both Devices (desktop within seconds over the events stream, e-ink on its next
   sync); an author edit made on the web reached both; on the Fidibook, long-pressing the collection and choosing
   "Keep offline on this Device" downloaded its cloud-only book; the Devices page showed each Device's downloads
-  (2 books, 74 KB). Send to Library and Keep offline on the desktop were not driven live (screen locked); the Rust test
-  covers them.
+  (2 books, 74 KB). On the desktop, turning on Send to Library for a new watched folder uploaded its book (it appeared
+  in the web Library and on the Fidibook as a cloud book, and the desktop's report went to 3 books), and choosing
+  Keep offline on the same collection added the desktop to its set next to the Fidibook; both Devices ended with
+  the merged set.
 - Installing over a running desktop app once lost the database's write-ahead log: the app came back on a stale main
   file (unpaired, old test books). The snapshot taken before installing was restored and the app migrated and synced
   normally; a forced kill and relaunch afterwards kept everything, so the cause is not yet known. Take a snapshot
