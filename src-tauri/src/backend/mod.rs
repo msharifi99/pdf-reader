@@ -12,6 +12,7 @@ pub mod index;
 pub mod model;
 pub mod ocr;
 pub mod raw;
+pub mod sync;
 pub mod watcher;
 
 use std::path::{Path, PathBuf};
@@ -71,6 +72,9 @@ pub enum CoreEvent {
     IngestProgress { done: i32, total: i32 },
     BackupRestored,
     SettingsChanged { key: String, value: Json },
+    SyncStatus(sync::SyncStatus),
+    ProgressMoved(sync::ProgressMoved),
+    DownloadProgress(sync::DownloadProgress),
 }
 
 pub type Emitter = Arc<dyn Fn(CoreEvent) + Send + Sync>;
@@ -81,15 +85,19 @@ pub struct Core {
     watching: Mutex<Option<watcher::Watching>>,
     /// The main window has a book open: the indexer stays paused.
     pub reading: AtomicBool,
+    pub sync: Arc<sync::Engine>,
 }
 
 impl Core {
     pub fn new(dir: &Path, emit: Emitter) -> Res<Core> {
-        Ok(Core { db: Db::open(dir)?, emit, watching: Mutex::new(None), reading: AtomicBool::new(false) })
+        let db = Db::open(dir)?;
+        let sync = Arc::new(sync::Engine::new(db.clone(), emit.clone()));
+        Ok(Core { db, emit, watching: Mutex::new(None), reading: AtomicBool::new(false), sync })
     }
 
     /// App launch: housekeeping, availability check and (re)scan + watch of all watched folders, off-thread.
     pub fn start(self: &Arc<Self>) {
+        self.sync.start();
         let me = self.clone();
         std::thread::spawn(move || {
             let _ = me.db.purge_deleted_annotations(model::now_ms() - 30.0 * 86_400_000.0);

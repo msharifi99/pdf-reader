@@ -108,6 +108,15 @@ pub struct Book {
     pub progress: Option<f64>,
     /// Collection ids.
     pub collections: Vec<String>,
+    /// In the Synced Library (and not in its Trash).
+    pub synced: bool,
+    /// "local" (a Local Book), "none" (in the Synced Library, not on this Device), "removed" (its Download was
+    /// removed or evicted), "queued", "downloading" or "downloaded".
+    pub download_state: String,
+    /// "Keep on this Device": always downloaded, never evicted.
+    pub kept: bool,
+    /// Add to Library in progress: "queued" or "failed".
+    pub upload_state: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -154,6 +163,8 @@ pub struct ListQuery {
     pub collection: Option<String>,
     /// Matches title/author, every word must hit.
     pub text: Option<String>,
+    /// Only books whose file is on this Device ("On this Device"; the default view is "All").
+    pub on_device: bool,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Type)]

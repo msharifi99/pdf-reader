@@ -33,6 +33,8 @@ pub struct AppState {
     db: Mutex<Connection>,
     pub(crate) sessions: Mutex<HashMap<String, u64>>,
     pub(crate) attempts: Mutex<HashMap<String, Vec<u64>>>,
+    /// User ids whose Synced Library just changed; `GET /api/v1/events` turns these into `changed` pings.
+    pub(crate) events: tokio::sync::broadcast::Sender<String>,
 }
 
 pub type Shared = Arc<AppState>;
@@ -61,13 +63,18 @@ impl AppState {
             std::fs::create_dir_all(cfg.data.join(d))?;
         }
         let db = db::open(&cfg.data.join("db/quire.db")).map_err(std::io::Error::other)?;
-        Ok(Arc::new(AppState { cfg, db: Mutex::new(db), sessions: Mutex::default(), attempts: Mutex::default() }))
+        Ok(Arc::new(AppState { cfg, db: Mutex::new(db), sessions: Mutex::default(), attempts: Mutex::default(), events: tokio::sync::broadcast::channel(64).0 }))
     }
 
     /// Run blocking SQLite work off the async threads, holding the one connection.
     pub async fn db<T: Send + 'static>(self: &Arc<Self>, f: impl FnOnce(&mut Connection) -> Result<T, Error> + Send + 'static) -> Result<T, Error> {
         let s = self.clone();
         tokio::task::spawn_blocking(move || f(&mut lock(&s.db))).await.map_err(|e| Error::internal(e.to_string()))?
+    }
+
+    /// Wake this user's Devices listening on `GET /api/v1/events`.
+    pub(crate) fn changed(&self, user: &str) {
+        let _ = self.events.send(user.to_string());
     }
 
     pub fn file_path(&self, sha256: &str) -> PathBuf {
@@ -178,6 +185,7 @@ pub fn router(s: Shared) -> Router {
     Router::new()
         .route("/healthz", get(healthz))
         .route("/api/v1/pair", post(api::pair))
+        .route("/api/v1/events", get(api::events))
         .route("/api/v1/sync", post(api::sync).layer(DefaultBodyLimit::max(16 * MB)))
         .route("/api/v1/uploads", post(files::start))
         .route("/api/v1/uploads/{id}/chunks/{n}", put(files::chunk).layer(DefaultBodyLimit::max(CHUNK_SIZE as usize + MB)))

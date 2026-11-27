@@ -11,8 +11,10 @@ use serde_json::Value;
 
 use super::error::{Error, Res};
 use super::model::*;
+use super::sync::local;
+use serde_json::json;
 
-pub const SCHEMA_VERSION: i32 = 2;
+pub const SCHEMA_VERSION: i32 = 3;
 
 /// Each entry migrates from version `index` to `index + 1`. Never edit a shipped entry; append.
 const MIGRATIONS: &[&str] = &[r#"
@@ -113,7 +115,7 @@ CREATE TABLE index_ranges(
   hi INTEGER NOT NULL
 );
 CREATE INDEX index_ranges_book ON index_ranges(book_id);
-"#];
+"#, super::sync::local::MIGRATION];
 
 #[derive(Clone)]
 pub struct Db {
@@ -190,7 +192,10 @@ impl Db {
     pub fn list_books(&self, q: &ListQuery) -> Res<Vec<Book>> {
         self.with(|c| {
             let mut args: Vec<Sql> = vec![];
-            let mut wh = vec!["b.removed=0".to_string()];
+            let mut wh = vec![format!("b.removed=0 AND {VISIBLE}")];
+            if q.on_device {
+                wh.push("b.download_state IN ('local','downloaded')".into());
+            }
             if !q.formats.is_empty() {
                 let ph = vec!["?"; q.formats.len()].join(",");
                 wh.push(format!("b.format IN ({ph})"));
@@ -243,7 +248,7 @@ impl Db {
     pub fn continue_reading(&self, limit: u32) -> Res<Vec<Book>> {
         self.with(|c| {
             let sql = format!(
-                "SELECT {BOOK_COLS} {BOOK_FROM} WHERE b.removed=0 AND b.status='reading' \
+                "SELECT {BOOK_COLS} {BOOK_FROM} WHERE b.removed=0 AND {VISIBLE} AND b.status='reading' \
                  ORDER BY b.last_opened_at DESC LIMIT ?1"
             );
             let mut books = c.prepare(&sql)?.query_map([limit], row_to_book)?.collect::<Result<Vec<_>, _>>()?;
@@ -271,7 +276,8 @@ impl Db {
     pub fn set_book_status(&self, id: &str, status: Status) -> Res<()> {
         self.tx(|t| {
             let n = t.execute("UPDATE books SET status=?2 WHERE id=?1", params![id, status.as_str()])?;
-            if n == 0 { Err(Error::not_found("that book")) } else { Ok(()) }
+            if n == 0 { return Err(Error::not_found("that book")); }
+            local::record_book_fields(t, id, &[("status", json!(status.as_str()))])
         })
     }
 
@@ -305,6 +311,11 @@ impl Db {
                 }
                 if p.user {
                     t.execute("UPDATE books SET meta_user=1 WHERE id=?1", [id])?;
+                    let (title, author): (String, String) = t.query_row("SELECT title, author FROM books WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+                    let mut vals = vec![];
+                    if p.title.is_some() { vals.push(("title", json!(title))); }
+                    if p.author.is_some() { vals.push(("author", json!(author))); }
+                    local::record_book_fields(t, id, &vals)?;
                 }
             }
             if let Some(n) = p.page_count {
@@ -416,6 +427,7 @@ impl Db {
         self.tx(|t| {
             t.execute("INSERT INTO collections(id,name,created_at) VALUES(?1,?2,?3)", params![id, name, now_ms()])
                 .map_err(|_| Error::invalid("You already have a collection with that name."))?;
+            local::record_collection(t, &id, Some(name), false)?;
             Ok(Collection { id: id.clone(), name: name.into(), count: 0 })
         })
     }
@@ -423,21 +435,28 @@ impl Db {
         self.tx(|t| {
             let n = t.execute("UPDATE collections SET name=?2 WHERE id=?1", params![id, name.trim()])
                 .map_err(|_| Error::invalid("You already have a collection with that name."))?;
-            if n == 0 { Err(Error::not_found("that collection")) } else { Ok(()) }
+            if n == 0 { return Err(Error::not_found("that collection")); }
+            local::record_collection(t, id, Some(name.trim()), false)
         })
     }
     pub fn delete_collection(&self, id: &str) -> Res<()> {
-        self.tx(|t| done(t.execute("DELETE FROM collections WHERE id=?1", [id])))
+        self.tx(|t| {
+            t.execute("DELETE FROM collections WHERE id=?1", [id])?;
+            local::record_collection(t, id, None, true)
+        })
     }
     pub fn add_to_collection(&self, book_id: &str, collection_id: &str) -> Res<()> {
         self.tx(|t| {
             t.execute("INSERT OR IGNORE INTO book_collections VALUES(?1,?2)", params![book_id, collection_id])
                 .map_err(|_| Error::not_found("that book or collection"))?;
-            Ok(())
+            local::record_membership(t, collection_id, book_id, true)
         })
     }
     pub fn remove_from_collection(&self, book_id: &str, collection_id: &str) -> Res<()> {
-        self.tx(|t| done(t.execute("DELETE FROM book_collections WHERE book_id=?1 AND collection_id=?2", params![book_id, collection_id])))
+        self.tx(|t| {
+            t.execute("DELETE FROM book_collections WHERE book_id=?1 AND collection_id=?2", params![book_id, collection_id])?;
+            local::record_membership(t, collection_id, book_id, false)
+        })
     }
 
     // ---- progress and sessions --------------------------------------------------------------
@@ -451,12 +470,17 @@ impl Db {
                 params![book_id, locator.to_string(), f, now_ms()],
             )
             .map_err(|_| Error::not_found("that book"))?;
-            if f >= 0.995 {
-                t.execute("UPDATE books SET status='finished' WHERE id=?1", [book_id])?;
+            let n = if f >= 0.995 {
+                t.execute("UPDATE books SET status='finished' WHERE id=?1 AND status<>'finished'", [book_id])?
             } else if f > 0.0 {
-                t.execute("UPDATE books SET status='reading' WHERE id=?1 AND status<>'reading'", [book_id])?;
+                t.execute("UPDATE books SET status='reading' WHERE id=?1 AND status<>'reading'", [book_id])?
+            } else {
+                0
+            };
+            if n > 0 {
+                local::record_book_fields(t, book_id, &[("status", json!(if f >= 0.995 { "finished" } else { "reading" }))])?;
             }
-            Ok(())
+            local::record_progress(t, book_id, locator, f)
         })
     }
 
@@ -466,7 +490,7 @@ impl Db {
 
     pub fn start_session(&self, book_id: &str) -> Res<i32> {
         self.tx(|t| {
-            t.execute("INSERT INTO reading_sessions(book_id,started_at) VALUES(?1,?2)", params![book_id, now_ms()])
+            t.execute("INSERT INTO reading_sessions(book_id,started_at,uuid) VALUES(?1,?2,?3)", params![book_id, now_ms(), uuid::Uuid::new_v4().to_string()])
                 .map_err(|_| Error::not_found("that book"))?;
             Ok(t.last_insert_rowid() as i32)
         })
@@ -480,10 +504,8 @@ impl Db {
             return Err(Error::invalid("Unit must be words or pages."));
         }
         self.tx(|t| {
-            done(t.execute(
-                "UPDATE reading_sessions SET ended_at=?2, amount=?3, unit=?4 WHERE id=?1",
-                params![session_id, at, amount, unit],
-            ))
+            t.execute("UPDATE reading_sessions SET ended_at=?2, amount=?3, unit=?4 WHERE id=?1", params![session_id, at, amount, unit])?;
+            local::record_session(t, session_id)
         })
     }
 
@@ -528,6 +550,7 @@ impl Db {
                 params![id, n.book_id, n.kind.as_str(), n.color, n.anchor.0.to_string(), anchor_pos(&n.anchor.0), n.note, n.label, now],
             )
             .map_err(|_| Error::not_found("that book"))?;
+            local::record_annotation(t, &id, None)?;
             get_annotation_c(t, &id)
         })
     }
@@ -549,6 +572,11 @@ impl Db {
                     now_ms()
                 ],
             )?;
+            let mut changed = vec![];
+            for (k, set) in [("kind", p.kind.is_some()), ("color", p.color.is_some()), ("anchor", p.anchor.is_some()), ("note", p.note.is_some()), ("label", p.label.is_some())] {
+                if set { changed.push(k); }
+            }
+            local::record_annotation(t, id, Some(&changed))?;
             get_annotation_c(t, id)
         })
     }
@@ -557,12 +585,14 @@ impl Db {
     pub fn delete_annotation(&self, id: &str) -> Res<()> {
         self.tx(|t| {
             let n = t.execute("UPDATE annotations SET deleted_at=?2 WHERE id=?1", params![id, now_ms()])?;
-            if n == 0 { Err(Error::not_found("that annotation")) } else { Ok(()) }
+            if n == 0 { return Err(Error::not_found("that annotation")); }
+            local::record_annotation(t, id, Some(&["deleted"]))
         })
     }
     pub fn restore_annotation(&self, id: &str) -> Res<Annotation> {
         self.tx(|t| {
             t.execute("UPDATE annotations SET deleted_at=NULL WHERE id=?1", [id])?;
+            local::record_annotation(t, id, Some(&["deleted"]))?;
             get_annotation_c(t, id)
         })
     }
@@ -586,7 +616,7 @@ impl Db {
         self.with(|c| {
             let mut sql = format!(
                 "SELECT {ANN_COLS_A}, b.title, b.author FROM annotations a JOIN books b ON b.id=a.book_id "
-            ) + "WHERE a.deleted_at IS NULL AND b.removed=0";
+            ) + "WHERE a.deleted_at IS NULL AND b.removed=0 AND NOT (b.trashed=1 AND b.owned_file=0)";
             let mut args: Vec<Sql> = vec![];
             for w in query.unwrap_or("").split_whitespace() {
                 sql += " AND (a.note LIKE ? ESCAPE '!' OR a.label LIKE ? ESCAPE '!' OR json_extract(a.anchor,'$.quote.exact') LIKE ? ESCAPE '!')";
@@ -662,7 +692,10 @@ impl Db {
 const BOOK_COLS: &str = "b.id,b.fingerprint,b.format,b.title,b.author,b.cover_path,b.cover_rev,b.needs_cover,\
 b.page_count,b.word_count,b.status,b.added_at,b.last_opened_at,b.file_size,b.settings,\
 (SELECT path FROM book_paths p WHERE p.book_id=b.id ORDER BY available DESC, last_seen_at DESC LIMIT 1),\
-EXISTS(SELECT 1 FROM book_paths p WHERE p.book_id=b.id AND p.available=1),pr.fraction";
+EXISTS(SELECT 1 FROM book_paths p WHERE p.book_id=b.id AND p.available=1),pr.fraction,\
+b.sync_id IS NOT NULL AND b.trashed=0,b.download_state,b.kept,b.upload_state";
+/// Trashed Synced Books are hidden unless their file is one of the user's (then they show as Local Books).
+const VISIBLE: &str = "NOT (b.trashed=1 AND b.owned_file=0)";
 const BOOK_FROM: &str = "FROM books b LEFT JOIN progress pr ON pr.book_id=b.id";
 const ANN_COLS_A: &str = "a.id,a.book_id,a.type,a.color,a.anchor,a.note,a.label,a.created_at,a.updated_at,a.deleted_at";
 const ANN_COLS: &str = "id,book_id,type,color,anchor,note,label,created_at,updated_at,deleted_at";
@@ -699,6 +732,10 @@ fn row_to_book(r: &Row) -> rusqlite::Result<Book> {
         path: r.get(15)?,
         available: r.get(16)?,
         progress: r.get(17)?,
+        synced: r.get(18)?,
+        download_state: r.get(19)?,
+        kept: r.get(20)?,
+        upload_state: r.get(21)?,
         collections: vec![],
     })
 }

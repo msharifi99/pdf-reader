@@ -92,6 +92,21 @@ export const commands = {
 	lookupWord: (word: string, options?: InvokeOptions) => __TAURI_INVOKE<DictResult | null>("lookup_word", { word }, options),
 	/**  Headwords starting with `prefix`, most common first. */
 	suggestWords: (prefix: string, limit: number, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("suggest_words", { prefix, limit }, options),
+	syncStatus: (options?: InvokeOptions) => __TAURI_INVOKE<SyncStatus>("sync_status", undefined, options),
+	/**  Pair this Device with a Quire Server using a one-time code from its web UI. */
+	syncPair: (serverUrl: string, lanUrl: string | null, code: string, deviceName: string, options?: InvokeOptions) => __TAURI_INVOKE<SyncStatus>("sync_pair", { serverUrl, lanUrl, code, deviceName }, options),
+	syncUnpair: (options?: InvokeOptions) => __TAURI_INVOKE<SyncStatus>("sync_unpair", undefined, options),
+	/**  Sync soon (window focus, the Sync now button). */
+	syncNow: (options?: InvokeOptions) => __TAURI_INVOKE<null>("sync_now", undefined, options),
+	/**  Add to Library: upload a Local Book to the Synced Library. */
+	addToLibrary: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("add_to_library", { id }, options),
+	/**  Remove from Library (to the server's Trash, on every Device), or `restore` it from there. */
+	removeFromLibrary: (id: string, restore: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_from_library", { id, restore }, options),
+	keepOnDevice: (id: string, keep: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("keep_on_device", { id, keep }, options),
+	removeDownload: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_download", { id }, options),
+	/**  Start downloading a Synced Book; progress arrives as `DownloadProgress` events. */
+	downloadBook: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("download_book", { id }, options),
+	cancelDownload: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("cancel_download", { id }, options),
 	backup: (destPath: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("backup", { destPath }, options),
 	/**  Replaces library data from a `.quire-backup`; emits `backup-restored` (reload the UI). */
 	restore: (srcPath: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("restore", { srcPath }, options),
@@ -124,6 +139,7 @@ export const commands = {
 /** Events */
 export const events = {
 	backupRestored: makeEvent<BackupRestored, BackupRestored>("backup-restored"),
+	downloadProgress: makeEvent<DownloadProgress, DownloadProgress>("download-progress"),
 	flushRequest: makeEvent<FlushRequest, FlushRequest>("flush-request"),
 	indexControl: makeEvent<IndexControl, IndexControl>("index-control"),
 	indexProgress: makeEvent<IndexProgress, IndexProgress>("index-progress"),
@@ -131,7 +147,9 @@ export const events = {
 	libraryChanged: makeEvent<LibraryChanged, LibraryChanged>("library-changed"),
 	maxButtonHover: makeEvent<MaxButtonHover, MaxButtonHover>("max-button-hover"),
 	openFiles: makeEvent<OpenFiles, OpenFiles>("open-files"),
+	progressMoved: makeEvent<ProgressMoved, ProgressMoved>("progress-moved"),
 	settingsChanged: makeEvent<SettingsChanged, SettingsChanged>("settings-changed"),
+	syncStatus: makeEvent<SyncStatus, SyncStatus>("sync-status"),
 };
 
 /* Types */
@@ -192,6 +210,17 @@ export type Book = {
 	progress: number | null,
 	/**  Collection ids. */
 	collections: string[],
+	/**  In the Synced Library (and not in its Trash). */
+	synced: boolean,
+	/**
+	 *  "local" (a Local Book), "none" (in the Synced Library, not on this Device), "removed" (its Download was
+	 *  removed or evicted), "queued", "downloading" or "downloaded".
+	 */
+	downloadState: string,
+	/**  "Keep on this Device": always downloaded, never evicted. */
+	kept: boolean,
+	/**  Add to Library in progress: "queued" or "failed". */
+	uploadState: string | null,
 };
 
 export type BookIndex = {
@@ -233,6 +262,15 @@ export type DictResult = {
 	/**  The folded form that was looked up (lower-case, no diacritics). */
 	form: string,
 	entries: DictEntry[],
+};
+
+export type DownloadProgress = {
+	bookId: string,
+	done: number,
+	total: number,
+	/**  "downloading", "done", "failed" or "cancelled". */
+	state: string,
+	message: string | null,
 };
 
 export type Error = {
@@ -294,6 +332,8 @@ export type ListQuery = {
 	collection?: string | null,
 	/**  Matches title/author, every word must hit. */
 	text?: string | null,
+	/**  Only books whose file is on this Device ("On this Device"; the default view is "All"). */
+	onDevice?: boolean,
 };
 
 /**  Fired when the cursor enters/leaves the maximize button (snap-layout hit area). */
@@ -370,6 +410,14 @@ export type Progress = {
 	updatedAt: number,
 };
 
+/**  Sync moved the reading position of a book (Undo toast on the receiving Device). */
+export type ProgressMoved = {
+	bookId: string,
+	deviceName: string,
+	locator: Json,
+	fraction: number,
+};
+
 export type ReadingSpeed = {
 	wordsPerMinute: number,
 	minutesPerPage: number,
@@ -384,6 +432,21 @@ export type SettingsChanged = {
 export type SortKey = "recent" | "added" | "title" | "author" | "progress";
 
 export type Status = "unread" | "reading" | "finished";
+
+/**  Shown in the title bar and Settings › Sync. */
+export type SyncStatus = {
+	/**  "off" (not paired), "idle", "syncing", "offline", "error" or "revoked". */
+	state: string,
+	serverUrl: string | null,
+	lanUrl: string | null,
+	deviceName: string | null,
+	lastSync: number | null,
+	message: string | null,
+	/**  Local changes not yet on the server. */
+	pending: number,
+	/**  The server address the last sync used (LAN or public). */
+	via: string | null,
+};
 
 export type TextHit = {
 	bookId: string,

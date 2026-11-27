@@ -38,8 +38,13 @@ notify-debouncer-full = "0.5"
 uuid = { version = "1", features = ["v4"] }
 walkdir = "2"
 unicode-normalization = "0.1"
+quire-sync-core = { path = "../sync/quire-sync-core" }
+sha2 = "0.10"
+hex = "0.4"
+ureq = { version = "2", default-features = false, features = ["json", "tls"] }
 
 [target.'cfg(windows)'.dependencies]
+keyring = { version = "3", features = ["windows-native"] }
 window-vibrancy = "0.8"
 # same versions tauri's wry uses, so ICoreWebView2_19 is the very type with_webview hands out
 webview2-com = "0.39"
@@ -61,6 +66,12 @@ windows = { version = "0.61", features = [
   "Storage_Streams",
 ] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", features = ["sync-secret-service", "crypto-rust", "vendored"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", features = ["apple-native"] }
+
 [profile.release]
 lto = true
 codegen-units = 1
@@ -69,3 +80,6 @@ strip = true
 
 [dev-dependencies]
 tempfile = "3"
+# The desktop sync tests run a real quire-server in-process.
+quire-server = { path = "../sync/quire-server" }
+tokio = { version = "1", features = ["rt-multi-thread"] }

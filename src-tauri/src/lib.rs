@@ -14,6 +14,7 @@ use specta_typescript::Typescript;
 use tauri::{AppHandle, DragDropEvent, Manager, WindowEvent};
 use tauri_specta::{collect_commands, collect_events, Builder, Event};
 
+use backend::sync::{DownloadProgress, ProgressMoved, SyncStatus};
 use backend::{commands as bc, index, ocr, BackupRestored, Core, CoreEvent, IndexControl, IndexProgress, IngestProgress, LibraryChanged, SettingsChanged};
 use commands::LaunchFiles;
 use flush::{Begin, FlushRequest};
@@ -87,6 +88,16 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             bc::search_library_text,
             dictionary::lookup_word,
             dictionary::suggest_words,
+            bc::sync_status,
+            bc::sync_pair,
+            bc::sync_unpair,
+            bc::sync_now,
+            bc::add_to_library,
+            bc::remove_from_library,
+            bc::keep_on_device,
+            bc::remove_download,
+            bc::download_book,
+            bc::cancel_download,
             bc::backup,
             bc::restore,
             index::index_book_chunks,
@@ -101,7 +112,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             ocr::ocr_status,
             ocr::clear_ocr,
         ])
-        .events(collect_events![OpenFiles, window::MaxButtonHover, LibraryChanged, IngestProgress, BackupRestored, SettingsChanged, FlushRequest, IndexProgress, IndexControl])
+        .events(collect_events![OpenFiles, window::MaxButtonHover, LibraryChanged, IngestProgress, BackupRestored, SettingsChanged, FlushRequest, IndexProgress, IndexControl, SyncStatus, ProgressMoved, DownloadProgress])
 }
 
 pub fn export_bindings(builder: &Builder<tauri::Wry>) {
@@ -182,6 +193,9 @@ pub fn run() {
                     CoreEvent::SettingsChanged { key, value } => SettingsChanged { key, value }.emit(&h),
                     CoreEvent::IndexProgress { done, total, failed, current } => IndexProgress { done, total, failed, current }.emit(&h),
                     CoreEvent::IndexControl { paused } => IndexControl { paused }.emit(&h),
+                    CoreEvent::SyncStatus(s) => s.emit(&h),
+                    CoreEvent::ProgressMoved(m) => m.emit(&h),
+                    CoreEvent::DownloadProgress(d) => d.emit(&h),
                 };
             });
             let core = std::sync::Arc::new(Core::new(&data_dir, emit).expect("couldn't open the library database"));

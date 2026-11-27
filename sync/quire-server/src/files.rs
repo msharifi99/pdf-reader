@@ -154,6 +154,7 @@ fn hash_file(path: &std::path::Path) -> std::io::Result<(String, u64, Vec<u8>, V
 
 pub async fn complete(State(s): State<Shared>, dev: DeviceAuth, Path(id): Path<String>) -> Result<Json<UploadDone>, Error> {
     check_upload_id(&id)?;
+    let owner = dev.user.clone();
     let (uid, user) = (id.clone(), dev.user.clone());
     let p: Pending = s
         .db(move |c| {
@@ -231,6 +232,7 @@ pub async fn complete(State(s): State<Shared>, dev: DeviceAuth, Path(id): Path<S
             Ok(book_id)
         })
         .await?;
+    s.changed(&owner);
     Ok(Json(UploadDone { book_id }))
 }
 
@@ -275,6 +277,7 @@ pub async fn put_cover(State(s): State<Shared>, dev: DeviceAuth, Path(id): Path<
     if sniff::image(&body).is_none() {
         return Err(Error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "unsupported_format", "Covers must be PNG, JPEG, GIF, WebP or AVIF.".into()));
     }
+    let owner = dev.user.clone();
     let (bid, user) = (id.clone(), dev.user.clone());
     let rev = s.db(move |c| book_cover_rev(c, &user, &bid)).await?.unwrap_or(0) + 1;
     tokio::fs::write(cover_path(&s, &id, rev), &body).await?;
@@ -288,6 +291,7 @@ pub async fn put_cover(State(s): State<Shared>, dev: DeviceAuth, Path(id): Path<
         Ok(())
     })
     .await?;
+    s.changed(&owner);
     let _ = tokio::fs::remove_file(cover_path(&s, &id, rev - 1)).await;
     Ok(Json(serde_json::json!({ "cover_rev": rev })))
 }
@@ -315,7 +319,8 @@ pub async fn maintenance(s: &Shared, now: u64) -> Result<usize, Error> {
             Ok((books, stale))
         })
         .await?;
-    for (_, id, sha) in &purged {
+    for (user, id, sha) in &purged {
+        s.changed(user);
         let _ = std::fs::remove_file(s.file_path(sha));
         for e in std::fs::read_dir(s.cfg.data.join("covers"))?.flatten() {
             if e.file_name().to_string_lossy().starts_with(&format!("{id}.")) {

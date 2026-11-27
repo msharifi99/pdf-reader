@@ -281,3 +281,80 @@ pub async fn backup(core: C<'_>, dest_path: String) -> Res<()> {
 pub async fn restore(core: C<'_>, src_path: String) -> Res<()> {
     core.restore(Path::new(&src_path))
 }
+
+// ---- sync ---------------------------------------------------------------------------------
+
+use super::sync::SyncStatus;
+
+/// Network calls run off the async runtime's threads.
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Res<T> + Send + 'static) -> Res<T> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| Error::new(ErrorCode::Io, e.to_string()))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn sync_status(core: C<'_>) -> Res<SyncStatus> {
+    Ok(core.sync.status())
+}
+
+/// Pair this Device with a Quire Server using a one-time code from its web UI.
+#[tauri::command]
+#[specta::specta]
+pub async fn sync_pair(core: C<'_>, server_url: String, lan_url: Option<String>, code: String, device_name: String) -> Res<SyncStatus> {
+    let e = core.sync.clone();
+    blocking(move || e.pair(&server_url, lan_url.as_deref().filter(|l| !l.trim().is_empty()), &code, &device_name)).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn sync_unpair(core: C<'_>) -> Res<SyncStatus> {
+    core.sync.unpair()
+}
+
+/// Sync soon (window focus, the Sync now button).
+#[tauri::command]
+#[specta::specta]
+pub async fn sync_now(core: C<'_>) -> Res<()> {
+    core.sync.sync_now();
+    Ok(())
+}
+
+/// Add to Library: upload a Local Book to the Synced Library.
+#[tauri::command]
+#[specta::specta]
+pub async fn add_to_library(core: C<'_>, id: String) -> Res<()> {
+    core.sync.add_to_library(&id)
+}
+
+/// Remove from Library (to the server's Trash, on every Device), or `restore` it from there.
+#[tauri::command]
+#[specta::specta]
+pub async fn remove_from_library(core: C<'_>, id: String, restore: bool) -> Res<()> {
+    core.sync.remove_from_library(&id, restore)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn keep_on_device(core: C<'_>, id: String, keep: bool) -> Res<()> {
+    core.sync.keep_on_device(&id, keep)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn remove_download(core: C<'_>, id: String) -> Res<()> {
+    core.sync.remove_download(&id)
+}
+
+/// Start downloading a Synced Book; progress arrives as `DownloadProgress` events.
+#[tauri::command]
+#[specta::specta]
+pub async fn download_book(core: C<'_>, id: String) -> Res<()> {
+    core.sync.download(&id)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn cancel_download(core: C<'_>, id: String) -> Res<()> {
+    core.sync.cancel_download(&id);
+    Ok(())
+}

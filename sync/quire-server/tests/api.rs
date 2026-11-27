@@ -228,3 +228,28 @@ fn trash_restore_purge_and_a_device_returning_after_purge() {
     let again = s.upload(&token, &data, "Back");
     assert_ne!(again, book);
 }
+
+#[test]
+fn events_ping_other_devices_after_a_change() {
+    let s = start();
+    let (_, listener) = s.pair("Desktop");
+    let (dev, writer) = s.pair("Fidibook");
+    let res = ureq::get(&format!("{}/api/v1/events", s.url)).set("Authorization", &format!("Bearer {listener}")).call().unwrap();
+    assert_eq!(res.header("content-type"), Some("text/event-stream"));
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        use std::io::BufRead;
+        for line in std::io::BufReader::new(res.into_reader()).lines() {
+            if tx.send(line.unwrap_or_default()).is_err() {
+                break;
+            }
+        }
+    });
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    let mut clock = Clock::new(dev, None, 0);
+    push(&s, &writer, vec![op(&mut clock, "o1", "collection", "c1", &[("name", json!("Novels"))])]);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let got = std::iter::from_fn(|| rx.recv_timeout(deadline.saturating_duration_since(std::time::Instant::now())).ok()).any(|l| l == "event: changed");
+    assert!(got, "a changed event arrives");
+    assert_eq!(call("GET", &format!("{}/api/v1/events", s.url), Some("nope"), None).0, 401);
+}

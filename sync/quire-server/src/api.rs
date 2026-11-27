@@ -57,7 +57,30 @@ pub async fn sync(State(s): State<Shared>, dev: DeviceAuth, Json(req): Json<Sync
     if req.ops.len() > MAX_OPS {
         return Err(Error::bad("too_many_ops", format!("At most {MAX_OPS} ops per request.")));
     }
-    s.db(move |c| sync_tx(c, &dev, now_ms(), &req)).await.map(Json)
+    let user = dev.user.clone();
+    let res = s.db(move |c| sync_tx(c, &dev, now_ms(), &req)).await?;
+    if res.applied.iter().any(|a| a.ok) {
+        s.changed(&user);
+    }
+    Ok(Json(res))
+}
+
+/// `GET /api/v1/events`: a `changed` event whenever this user's Synced Library changes (the Device then syncs),
+/// plus a comment every 30 s so proxies keep the stream open. One ping may stand for many changes.
+pub async fn events(State(s): State<Shared>, dev: DeviceAuth) -> axum::response::sse::Sse<impl futures_util::Stream<Item = Result<axum::response::sse::Event, std::convert::Infallible>>> {
+    use axum::response::sse::{Event, KeepAlive, Sse};
+    use tokio::sync::broadcast::error::RecvError;
+    let rx = s.events.subscribe();
+    let stream = futures_util::stream::unfold((rx, dev.user), |(mut rx, user)| async move {
+        loop {
+            match rx.recv().await {
+                Ok(u) if u != user => continue,
+                Ok(_) | Err(RecvError::Lagged(_)) => return Some((Ok(Event::default().event("changed").data("")), (rx, user))),
+                Err(RecvError::Closed) => return None,
+            }
+        }
+    });
+    Sse::new(stream).keep_alive(KeepAlive::new().interval(std::time::Duration::from_secs(30)).text("heartbeat"))
 }
 
 /// Push and pull in one transaction: apply each op through the core merge, then return one page of changes.

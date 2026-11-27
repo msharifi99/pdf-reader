@@ -406,6 +406,11 @@ impl Db {
             if !opened { return Ok(None); }
         }
 
+        // A Synced Book that isn't on this Device yet, and this is its file (same size, then same SHA-256): link it.
+        let existing = match existing {
+            None if format != Format::Image => self.link_synced(&path, &fp, format, size)?.map(|id| (id, false)),
+            e => e,
+        };
         let (id, created) = match existing {
             Some((id, _)) => (id, false),
             None => {
@@ -464,6 +469,30 @@ impl Db {
         }
         let book = self.get_book(&id)?;
         Ok(Some(Registered { book, created, start_image }))
+    }
+
+    fn link_synced(&self, path: &Path, fp: &str, format: Format, size: u64) -> Res<Option<String>> {
+        let cands: Vec<(String, Option<String>)> = self.with(|c| {
+            let mut s = c.prepare(
+                "SELECT id, sha256 FROM books WHERE sync_id IS NOT NULL AND trashed=0 AND format=?1 AND file_size=?2 \
+                 AND download_state IN ('none','removed','queued')",
+            )?;
+            let v = s.query_map(params![format.as_str(), size as f64], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<Vec<_>, _>>()?;
+            Ok(v)
+        })?;
+        if cands.is_empty() {
+            return Ok(None);
+        }
+        let sha = super::sync::sha256_file(path)?;
+        let Some((id, _)) = cands.into_iter().find(|(_, s)| s.as_deref() == Some(sha.as_str())) else { return Ok(None) };
+        self.tx(|t| {
+            t.execute(
+                "UPDATE books SET fingerprint=?2, download_state='downloaded', owned_file=1, needs_cover=(cover_path IS NULL) WHERE id=?1",
+                params![id, fp],
+            )?;
+            Ok(())
+        })?;
+        Ok(Some(id))
     }
 
     /// Replace a library PDF's file with `bytes` (form values saved into it), keeping the book's identity: the
