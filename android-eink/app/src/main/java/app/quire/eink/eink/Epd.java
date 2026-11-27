@@ -18,6 +18,7 @@ public final class Epd {
     private static boolean inited;
     private static Method request;           // View.requestEpdMode(EINK_MODE, boolean)
     private static Class<?> modeClass;
+    private static String cur = "";          // last mode requested; the mode sticks, so repeats are skipped
 
     private Epd() {}
 
@@ -39,7 +40,9 @@ public final class Epd {
     private static boolean mode(View v, String name, boolean force) {
         init();
         if (request == null) return false;
+        if (name.equals(cur) && !force) return true;
         try {
+            cur = name;
             Object m = Enum.valueOf((Class<Enum>) modeClass, name);
             Object r = request.invoke(v, m, force);
             Log.i(TAG, "requestEpdMode(" + name + "," + force + ") -> " + r);
@@ -55,6 +58,13 @@ public final class Epd {
         if (!mode(v, "EPD_FULL", true)) return;
         v.invalidate();
         // The mode sticks on the view; drop back to partial shortly after (no invalidate: applies at the next draw).
+        v.postDelayed(new Runnable() { public void run() { mode(v, "EPD_PART", false); } }, 400);
+    }
+
+    /** Full refresh with the vendor's dithered waveform (candidate for image-heavy pages; not visually verified). */
+    public static void fullDither(final View v) {
+        if (!mode(v, "EPD_FULL_DITHER", true)) return;
+        v.invalidate();
         v.postDelayed(new Runnable() { public void run() { mode(v, "EPD_PART", false); } }, 400);
     }
 

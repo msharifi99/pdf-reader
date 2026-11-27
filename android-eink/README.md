@@ -1,39 +1,68 @@
-# Quire (e-ink Android)
+# Quire for e-ink (Android)
 
-Native Java reader for a low-end Android 4.2 e-ink device (Fidibook F1, API 17, armeabi-v7a, 512 MB). See `COORDINATION.md` for the plan.
-Licence note: MuPDF is AGPL; this is a private app, keep it that way or comply.
+A native Java reader for very low-end Android e-ink devices. It is the parallel, much smaller version of the desktop Quire
+app and targets the Fidibook F1 (Android 4.2.2 / API 17, 512 MB RAM, 48 MB heap, armeabi-v7a, 758 x 1024 grayscale panel).
+Private app: MuPDF is AGPL-3.0, so do not distribute it without complying (see Licences in the app).
 
-## Prerequisites
-- JDK 17+ (tested with Temurin 21), Android SDK with `platforms;android-35` and `build-tools;35.0.0` (`ANDROID_HOME` set or `local.properties` with `sdk.dir`).
-- Nothing else for a normal build: Gradle comes from the wrapper (Gradle 8.9, AGP 8.7.3), MuPDF is prebuilt in the repo.
-- Only to rebuild MuPDF natively: NDK **23.2.8568313** (`sdkmanager "ndk;23.2.8568313"`) and the MuPDF source tarball.
+## Features
+- Library: folder scan, covers (generated typographic covers when a book has none), continue reading, sort / filter, grid or list,
+  collections, finished / unread, hide, missing-file relink, "Removed books" restore.
+- Reading: PDF, EPUB 2/3, FB2, MOBI, AZW3, CBZ (+ images). Contents, go-to page, scrubber, bookmarks, progress and reading time.
+- Typography (reflowable): font (Book's own, Literata, Atkinson, system serif), size, spacing, margins, alignment, publisher styles;
+  per book or global. Fixed layout: fit page / width / height, crop margins, contrast, rotate, comic direction.
+- Highlights (4 styles) and notes, Markdown export to `/sdcard/Quire/Highlights`.
+- In-book search and library-wide full-text search (background index).
+- E-ink behaviour: no animation, partial refresh with a full refresh every N turns (vendor `View.requestEpdMode`), page keys
+  (PAGE_UP/DOWN, volume, D-pad), tap zones, status line.
 
-## Build / install / run
+## Build
+Needs JDK 17+ (tested with Temurin 21) and an Android SDK with `platforms;android-35` and `build-tools;35.0.0`
+(`ANDROID_HOME` or `local.properties` with `sdk.dir`). Gradle comes from the wrapper. MuPDF is prebuilt in the repo.
 ```
-./gradlew assembleDebug            # app/build/outputs/apk/debug/app-debug.apk
-./gradlew assembleRelease          # R8-minified, debug-signed (private use)
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell mkdir -p /sdcard/QuireTest && adb push some.epub /sdcard/QuireTest/
-adb shell am start -n app.quire.eink/.MainActivity -e path /sdcard/QuireTest/some.epub
+./gradlew assembleDebug            # app/build/outputs/apk/debug/app-debug.apk  (debug tools: intent extras, kit gallery, QuireTest folder)
+./gradlew assembleRelease          # app/build/outputs/apk/release/app-release.apk  (R8-minified, signed with the debug key)
+./gradlew testDebugUnitTest        # unit tests
 ```
-Spike extras: `-e fmt argb|gray` (565 is NOT supported by MuPDF's AndroidDrawDevice), `--ef em 12` (reflow font size, pt),
-`-e css "'p{line-height:1.6}'"` (user CSS; note adb shell re-parses the string, so wrap it in single quotes).
-Page turns: PAGE_DOWN/UP (`adb shell input keyevent 93` / `92`), volume, DPAD, or tap (left third = back). Logs: `adb logcat -s QuireSpike QuireEpd`.
-The device must be awake for `input` to reach the app (the spike sets keep-screen-on/turn-screen-on flags).
+Release differs from debug: R8 shrink/minify, Log.v/d/i stripped (only warnings and errors are logged), no debug intent extras,
+no `KitGalleryActivity`, and `/sdcard/QuireTest` is not a default scan folder.
+
+## Install
+```
+adb install -r app/build/outputs/apk/release/app-release.apk      # same app id and key as debug: data is kept
+adb shell am start -n app.quire.eink/.MainActivity
+```
+Books: copy them to `/sdcard/Books` or `/sdcard/Download` (or add folders in Settings).
+In git-bash prefix adb commands that take device paths with `MSYS_NO_PATHCONV=1`.
+Debug-build extras (see `ReaderActivity`): `-e path`, `--ez keepon true`, `--ei fontSize`, `--ei goto`, `-e searchQuery`, `--ei searchGo` ...
 
 ## MuPDF
-- Version **1.27.1**, Java half = `app/libs/mupdf-fitz-1.27.1.jar` (the `classes.jar` of the official `com.artifex.mupdf:fitz:1.27.1` AAR from maven.ghostscript.com).
-- Native half = `app/src/main/jniLibs/armeabi-v7a/libmupdf_java.so`, **built from the 1.27.1 source** (mupdf.com/downloads/archive) with NDK r23c, `APP_PLATFORM=android-17`, see `tools/build-mupdf.bat`.
-  The prebuilt Maven AARs are unusable here: every version from 1.20 on is built for API 21 and fails to `dlopen` on Android 4.2
-  (`cannot locate symbol "__strrchr_chk"`). 1.19.0 and older load but lack `Context.setUserCSS` and MOBI.
-- Capabilities verified on device: PDF, EPUB 2/3 (nav TOC works), FB2, MOBI, AZW3 (opens), CBZ, XPS/images (built in), `Context.setUserCSS`, `Document.layout(w,h,em)`, `loadOutline`.
-  Not opened by MuPDF: CBR (RAR), FBZ (zipped FB2): handle outside MuPDF (unzip FBZ, RAR library for CBR) if wanted.
+Version 1.27.1. Java half: `app/libs/mupdf-fitz-1.27.1.jar`. Native half: `app/src/main/jniLibs/armeabi-v7a/libmupdf_java.so`,
+built from the 1.27.1 source with NDK r23c at `APP_PLATFORM=android-17` because every prebuilt Maven AAR (1.20+) fails to `dlopen`
+on Android 4.2. To rebuild: install NDK `23.2.8568313` (`sdkmanager "ndk;23.2.8568313"`), unpack the MuPDF source tarball from
+mupdf.com/downloads/archive and run `tools\build-mupdf.bat C:\path\to\mupdf-1.27.1-source` (Windows; keep the source under a short path such as `C:\mq`, see the script header).
+ProGuard keeps `com.artifex.mupdf.fitz.**` because the JNI looks fields and methods up by name.
 
-## Layout
-- `engine/Doc.java`: open, page count, `layout(em)`, `setUserCss`, `toc()`, `render(n, bitmap, mode)`.
-- `eink/Keys.java`: key to page-delta mapping. `eink/Epd.java`: vendor refresh API (reflection, no-op when absent).
-- `MainActivity.java`: spike viewer.
+## Project layout
+```
+app/src/main/java/app/quire/eink/
+  QuireApp, MainActivity (= LibraryActivity), ReaderActivity
+  core/     Db, BookStore, Scanner, Covers, Settings, Worker (one priority-queue thread for all MuPDF work), Indexer, BookSearch
+  engine/   Doc (MuPDF wrapper), Reader (page pipeline, prefetch, restyle), ReflowStyle, FixedStyle, Fonts, PageChars
+  eink/     Epd (vendor refresh API by reflection), Keys, Refresh (refresh policy)
+  annot/    highlights, notes, bookmarks, Markdown export
+  ui/       kit/ (shared components), library/, reader/, settings/, common/
+app/src/debug/   KitGalleryActivity (debug-only component gallery) and its manifest overlay
+app/src/main/assets/fonts   Literata, Inter, Atkinson Hyperlegible Next (OFL)
+docs/       REVIEW.md, PERFORMANCE.md, mockups, device screenshots
+DESIGN.md   the visual design; COORDINATION.md  device facts, architecture and the task log
+```
 
-## Vendor e-ink API (found in `/system/framework/framework.jar`)
-`boolean android.view.View.requestEpdMode(android.view.View$EINK_MODE mode, boolean force)`; modes `EPD_FULL, EPD_PART, EPD_A2, EPD_AUTO, EPD_TEXT, EPD_BLOCK, EPD_BLACK_WHITE, EPD_DIRECT_A2, EPD_DIRECT_PART, EPD_FULL_DITHER, EPD_FULL_WIN, EPD_OED_PART, EPD_NULL, EPD_RESET, EPD_STANDBY, EPD_POWEROFF`.
-The mode is stored on the view and applied by ViewRootImpl on the next draw (it sends the dirty rect to SurfaceFlinger). Also `View.requestEpdFullMode(int,int)` (raw SurfaceFlinger transaction 1018).
+## Known limitations
+- No CBR (needs a RAR library) and no FBZ (unzip to FB2 first).
+- No Persian / Arabic RTL shaping yet (deferred): such books will draw with the wrong shaping and direction.
+- Search is substring matching ("the" also finds "other"), case and diacritic insensitive.
+- The library full-text index costs about 260 KB per 100 pages; it skips comics, files over 400 MB and caps fixed-layout books
+  at 2000 pages.
+- Comics render slowly (about 450 ms per page cold) and huge PDFs take up to ~20 s to produce a cover (done in the background, never while a book is open).
+- Fixed-layout view settings are per book only; there is no "This book only" switch.
+- armeabi-v7a only; targetSdk 17 on purpose (lint flags it).

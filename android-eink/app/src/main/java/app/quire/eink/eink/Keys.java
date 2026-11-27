@@ -6,6 +6,9 @@ import android.view.KeyEvent;
 public final class Keys {
     private Keys() {}
 
+    /** Like pageDelta, with the "swap page keys" setting (next and previous trade places). */
+    public static int pageDelta(int keyCode, boolean swap) { return swap ? -pageDelta(keyCode) : pageDelta(keyCode); }
+
     /** @return +1 next page, -1 previous page, 0 not a page-turn key. */
     public static int pageDelta(int keyCode) {
         switch (keyCode) {

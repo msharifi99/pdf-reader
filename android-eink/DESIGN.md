@@ -319,8 +319,9 @@ A bottom sheet with auto height (max 760 px).
   bookmark in every layout. A long press anywhere selects the word (§4.10). A tap on a link follows it (the tap target
   is the link's quad, padded by 12 px). After a link or any jump, the chrome's bottom bar shows a "Back to p. 12" chip
   (see below) until the next jump or for 20 page turns.
-- Turning past the last page shows an end card: "The end of *Title*" (Literata 600 28), "Mark as finished" (primary)
-  and "Back to library" (secondary).
+- Turning past the last page shows an end card: "The end of *Title*" (Literata 600 28), "Back to library" (primary)
+  and "Keep reading" (secondary). Showing the card marks the book finished (no separate "Mark as finished" button;
+  the book sheet's "Mark as unread" undoes it).
 
 ### 4.6 Reader — chrome (mockup `reader-chrome.png`)
 
@@ -520,7 +521,7 @@ primary "Use this folder" (hidden in Locate mode).
 ## 5. PDF and comics
 
 The **View sheet** replaces Typography for fixed-layout formats. Same sheet geometry, height 552 (y 472–1024),
-title "View".
+title "View". **Shipped without the "This book only" switch:** fixed-layout view settings are always per book (stored with the book), so there is nothing global to opt out of.
 
 | Row | Control | Values / behaviour |
 |---|---|---|

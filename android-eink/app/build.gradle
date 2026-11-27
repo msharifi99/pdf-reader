@@ -24,10 +24,12 @@ android {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
+    buildFeatures { buildConfig true }
     lint { abortOnError false; checkReleaseBuilds false }
     packaging { jniLibs { useLegacyPackaging true } }  // extract .so to disk; mmap from compressed apk is slow on API 17
 }
 
 dependencies {
+    testImplementation 'junit:junit:4.13.2'
     implementation files('libs/mupdf-fitz-1.27.1.jar')   // Java half of MuPDF 1.27.1; native half built from source (tools/build-mupdf.sh)
 }
