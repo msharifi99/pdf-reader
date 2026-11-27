@@ -146,6 +146,8 @@
   .titlebar {
     position: relative;
     z-index: var(--z-chrome);
+    /* the reader's page spans the whole shell grid; without this the bar auto-places below it */
+    grid-area: 1 / 1;
     flex: none;
     display: grid;
     /* The trailing tools never overflow: they keep their natural width, the palette field gives way

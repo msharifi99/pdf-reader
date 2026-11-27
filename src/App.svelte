@@ -179,7 +179,8 @@
     grid-template-rows: auto minmax(0, 1fr);
     overflow: hidden;
   }
-  .views { grid-row: 2; position: relative; display: grid; min-height: 0; background: var(--bg); }
+  /* explicit column: while reading the views share row 1 with the title bar instead of a new column */
+  .views { grid-row: 2; grid-column: 1; position: relative; display: grid; min-height: 0; background: var(--bg); }
   .reading .views { grid-row: 1 / -1; }
   .view { grid-area: 1 / 1; min-width: 0; min-height: 0; overflow: hidden; }
   .crashed { display: grid; place-items: center; height: 100%; padding: var(--space-10); }
