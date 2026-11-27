@@ -33,9 +33,9 @@
   const seedOf = (id: string) => s.customThemes.find((c) => c.id === id);
 
   const tints: { value: PageTint; label: string }[] = [
+    { value: 'original', label: 'Original' },
     { value: 'smart', label: 'Smart' },
     { value: 'invert', label: 'Invert' },
-    { value: 'original', label: 'Original' },
   ];
 </script>
 
@@ -47,7 +47,7 @@
   <ThemeEditor base={editor.base} editing={editor.editing} onclose={() => (editor = null)} />
 {:else}
   <SettingGroup title="Theme">
-    <SettingRow label="Colour theme" description="Ebooks follow the theme fully; PDF and comic pages are tinted to match." keywords="colour color dark light solarized sepia oled custom" stacked>
+    <SettingRow label="Colour theme" description="Ebooks follow the theme fully; PDF and comic pages keep their own colours unless you pick a page tint." keywords="colour color dark light solarized sepia oled custom" stacked>
       <div class="themes" role="radiogroup" aria-label="Theme">
         {#each themes as t (t.id)}
           <ThemeCard
@@ -78,7 +78,7 @@
   </SettingGroup>
 
   <SettingGroup title="Pages">
-    <SettingRow label="Page tint" description="How PDF and comic pages are recoloured by default. Smart keeps photos natural; you can change it per book." keywords="invert dark pdf comic recolour">
+    <SettingRow label="Page tint" description="How PDF pages are recoloured by default. Original shows them as printed; Smart matches the theme but keeps photos natural. You can change it per book." keywords="invert dark pdf comic recolour">
       <SegmentedControl label="Page tint" options={tints} value={s.pageTint} onchange={(v) => settings.set('pageTint', v)} />
     </SettingRow>
   </SettingGroup>

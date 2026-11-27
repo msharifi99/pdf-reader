@@ -80,7 +80,7 @@ export const SETTINGS_DEFAULTS: Readonly<Settings> = Object.freeze({
   darkTheme: 'dark',
   customThemes: [],
   reduceMotion: false,
-  pageTint: 'smart',
+  pageTint: 'original',
   flowPdf: 'scrolled',
   flowReflow: 'paginated',
   comicMode: 'single',

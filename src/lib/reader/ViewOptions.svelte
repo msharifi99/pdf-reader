@@ -34,9 +34,9 @@
         ],
   );
   const tintOptions: { value: PageTint; label: string }[] = [
+    { value: 'original', label: 'Original' },
     { value: 'smart', label: 'Smart' },
     { value: 'invert', label: 'Invert' },
-    { value: 'original', label: 'Original' },
   ];
   const modes: { value: ComicMode; label: string }[] = [
     { value: 'single', label: 'Single' },

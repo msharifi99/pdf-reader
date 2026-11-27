@@ -59,7 +59,29 @@ sets" counts shared pages (DLLs) once per process, so it is much larger than pri
 - Packaging: CSP `style-src` gets `blob:` and Tauri's nonce injection is disabled for it (the nonce made WebView2 ignore
   `'unsafe-inline'`, blocking EPUB stylesheets and inline style attributes in the real app only).
 
+## Heavy real-world PDF (84-page illustrated booklet, 37 MB)
+
+Every page has soft-masked transparency groups and mesh shadings inside tiling patterns. Measured in Chromium on a real GPU
+(ANGLE D3D11, dev build, 1280x800, dpr 1; headless Chromium's default SwiftShader canvas is not representative).
+
+| Measure | Before | After (`enableHWA: true`) |
+| --- | --- | --- |
+| Main-thread paint, all 84 pages | 25.1 s (avg 300 ms, worst 710 ms) | 10.0 s (avg 120 ms, worst 336 ms) |
+| Cold page while flipping fast | 1.1-1.2 s, 18-19 long tasks | 0.25-0.45 s, 0-2 long tasks |
+| First page (open at page 15) | ~960 ms | ~700 ms |
+
+The cost was pdf.js compositing soft masks with `drawImage` on CPU canvases (its default, `willReadFrequently`).
+What's left on the main thread is mostly pdf.js rasterising mesh shadings in JS (~45 ms a page), which we can't reach
+without patching pdf.js.
+
 ## Tried, not kept
+
+- pdf.js renderer worker (`GlobalWorkerOptions.rendererSrc`, pdf.renderer.mjs): no main-thread paint at all, but one
+  renderer per document plus frame transfer made cold pages 150-250 ms slower than painting on GPU canvases.
+- `enableWebGPU`: no change; pdf.js uses it only for meshes over 48 vertices.
+- One render at a time instead of two (visible page first): first page ~200 ms slower; the worker parses the next page
+  while the main thread paints.
+- `verbosity: 0` (this booklet logs ~1,200 pdf.js warnings): within noise.
 
 - `opt-level = 3`: exe 19.2 -> 23.2 MB, installer 14.2 -> 14.9 MB, cold start unchanged (447 vs 443 ms). Kept `"s"`.
 - WebView2 flags (`--enable-low-end-device-mode`, background-networking/component-update/feature disables): no measurable change.
