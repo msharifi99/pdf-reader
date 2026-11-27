@@ -76,12 +76,19 @@ abstract class BookView extends Ctl {
 
     @Override public void tap(float x, float y) { if (book != null) host.onOpen(book); }
 
+    /** Download percent per book id, in 5% steps (UI thread only; fed by LibraryActivity's sync listener). */
+    static final java.util.HashMap<Long, Integer> downloadPct = new java.util.HashMap<>();
+
     /** Quire Sync state for a tile or row, or null for a book whose file is here. */
     static String cloud(Book b, boolean longForm) {
         if ("queued".equals(b.uploadState)) return longForm ? "Adding to Remote Library…" : "Adding…";
         if ("failed".equals(b.uploadState)) return longForm ? "Couldn’t add to Remote Library" : "Not added";
         if (!b.synced() || b.onDevice()) return null;
-        if ("downloading".equals(b.downloadState) || "queued".equals(b.downloadState)) return longForm ? "Downloading…" : "Downloading";
+        if ("downloading".equals(b.downloadState) || "queued".equals(b.downloadState)) {
+            Integer p = downloadPct.get(b.id);
+            if (p != null) return "Downloading " + p + "%";
+            return "queued".equals(b.downloadState) ? (longForm ? "Waiting to download" : "Waiting") : longForm ? "Downloading…" : "Downloading";
+        }
         return longForm ? "In the cloud · " + app.quire.eink.ui.common.Fmt.size(b.size) : "In cloud";
     }
 

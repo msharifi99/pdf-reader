@@ -84,6 +84,27 @@ public class LibraryActivity extends KitActivity implements BookView.Host, BookS
     private String syncShown;
     private final SyncEngine.Listener syncListener = new SyncEngine.Listener() {
         @Override public void onStatus(SyncEngine.Status s) { paintSync(s); }
+
+        // Repaint only the book's own slot, and only per 5% step: each repaint is an e-ink refresh.
+        @Override public void onDownload(long id, long done, long total, String state, String message) {
+            Integer was = BookView.downloadPct.get(id);
+            if ("downloading".equals(state)) {
+                int p = total > 0 ? (int) (done * 100 / total) / 5 * 5 : 0;
+                if (was != null && was == p) return;
+                BookView.downloadPct.put(id, p);
+            } else if (was == null) return;
+            else BookView.downloadPct.remove(id);   // done/failed/cancelled: books.changed() rebinds the label
+            if (pager == null) return;
+            for (int i = 0; i < pager.perPage(); i++) {
+                View v = pager.slotAt(i);
+                if (v instanceof BookView && ((BookView) v).book != null && ((BookView) v).book.id == id) {
+                    ((BookView) v).prepare();
+                    v.invalidate();
+                    dirtyViews.add(v);
+                    scheduleFlush();
+                }
+            }
+        }
     };
     private Hero hero;
     private ShelfHeader header;

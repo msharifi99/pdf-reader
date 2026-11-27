@@ -127,7 +127,12 @@ public final class BookSheet {
             row(a, col, sh, R.drawable.ic_close, "Remove download", new Runnable() {
                 @Override public void run() { app.sync.removeDownload(b.id); a.overlays.toast("Removed the download. The book stays in your Remote Library."); }
             });
+        } else if ("downloading".equals(b.downloadState) || "queued".equals(b.downloadState)) {
+            row(a, col, sh, R.drawable.ic_close, "Cancel download", new Runnable() {
+                @Override public void run() { app.sync.cancelDownload(b.id); a.overlays.toast("Download canceled."); }
+            });
         } else if (!b.onDevice()) {
+            row(a, col, sh, R.drawable.ic_chev_down, "Download", new Runnable() { @Override public void run() { Downloading.inBackground(a, b); } });
             row(a, col, sh, R.drawable.ic_check, "Keep on this Device", new Runnable() { @Override public void run() { app.sync.keepOnDevice(b.id, true); } });
         }
         row(a, col, sh, R.drawable.ic_trash, "Remove from Remote Library…", new Runnable() {

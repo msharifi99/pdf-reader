@@ -50,4 +50,21 @@ final class Downloading {
         d.show(a.overlays);
         app.sync.download(b.id);
     }
+
+    /** "Download" without opening (PRD story 13a): runs in the background, a toast when it ends. */
+    static void inBackground(final KitActivity a, final Book b) {
+        final QuireApp app = QuireApp.get();
+        final SyncEngine.Listener[] l = new SyncEngine.Listener[1];
+        l[0] = new SyncEngine.Listener() {
+            @Override public void onDownload(long id, long done, long total, String state, String message) {
+                if (id != b.id || "downloading".equals(state) || "queued".equals(state)) return;
+                app.sync.removeListener(l[0]);
+                if ("done".equals(state)) a.overlays.toast("Downloaded ‘" + b.title + "’.");
+                else if ("failed".equals(state)) Dialogs.message(a, "Couldn’t download", message == null ? "Try again later." : message);
+            }
+        };
+        app.sync.addListener(l[0]);
+        a.overlays.toast("Downloading ‘" + b.title + "’ · " + Fmt.size(b.size) + "…");
+        app.sync.download(b.id);
+    }
 }
