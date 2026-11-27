@@ -308,6 +308,28 @@ impl Engine {
         Ok(())
     }
 
+    /// "Keep offline on this Device" for a collection (story 15). The synced value is the set of Device IDs that
+    /// keep it; its books are then downloaded here and protected from eviction.
+    pub fn keep_collection_offline(&self, collection_id: &str, keep: bool) -> Res<()> {
+        let device = self.state("device_id").ok_or_else(|| Error::invalid("Pair this Device with a Quire Server first (Settings › Sync)."))?;
+        let books = self.db.tx(|t| {
+            let cur: Option<String> = t.query_row("SELECT keep_offline FROM collections WHERE id=?1", [collection_id], |r| r.get(0)).optional()?.ok_or_else(|| Error::not_found("that collection"))?;
+            let mut set: Vec<String> = cur.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+            set.retain(|d| *d != device);
+            if keep {
+                set.push(device.clone());
+            }
+            set.sort();
+            let v = json!(set);
+            t.execute("UPDATE collections SET keep_offline=?2 WHERE id=?1", params![collection_id, v.to_string()])?;
+            local::record(t, "collection", collection_id, &[("keep_offline_devices", v)])?;
+            Ok(t.prepare("SELECT book_id FROM book_collections WHERE collection_id=?1")?.query_map([collection_id], |r| r.get(0))?.collect::<Result<Vec<String>, _>>()?)
+        })?;
+        (self.emit)(CoreEvent::LibraryChanged(books));
+        self.sync_now();
+        Ok(())
+    }
+
     /// Free the space of a Download; the book stays in the Remote Library (and is no longer kept).
     pub fn remove_download(&self, book_id: &str) -> Res<()> {
         let files_dir = self.files_dir.clone();
@@ -433,6 +455,7 @@ impl Engine {
             return Ok(());
         };
         self.refresh_status(Some(("syncing", None)));
+        let _ = self.queue_send_folders();
         let r = self.exchange(&cl).and_then(|_| self.uploads(&cl)).and_then(|_| self.exchange(&cl)).and_then(|_| self.covers(&cl)).and_then(|_| self.downloads(&cl));
         match r {
             Ok(()) => {
@@ -440,6 +463,9 @@ impl Engine {
                 self.status.lock().unwrap().via = Some(cl.base.clone());
                 self.refresh_status(Some(("idle", None)));
                 let _ = self.evict();
+                if let Err(e) = self.report_downloads(&cl) {
+                    eprintln!("[sync] downloads report: {e}");
+                }
             }
             Err(NetError::Unauthorized) => {
                 self.db.tx(|t| local::set_state(t, "revoked", Some("1")))?;
@@ -556,6 +582,53 @@ impl Engine {
         }
     }
 
+    /// Story 7: watched folders marked "Send to Library" (setting `sync.sendFolders`, a list of folder paths) add
+    /// every book in them, now and as files arrive. A book whose upload failed, or that was removed, isn't retried.
+    fn queue_send_folders(&self) -> Res<()> {
+        let folders: Vec<String> = self.db.get_setting("sync.sendFolders")?.and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
+        let mut queued = vec![];
+        for f in folders {
+            let prefix = format!("{}{}", f.trim_end_matches(['\\', '/']), std::path::MAIN_SEPARATOR);
+            queued.extend(self.db.tx(|t| {
+                let ids: Vec<String> = t
+                    .prepare(
+                        "SELECT b.id FROM books b WHERE b.sync_id IS NULL AND b.upload_state IS NULL AND b.removed=0 AND b.format<>'image' \
+                         AND EXISTS (SELECT 1 FROM book_paths p WHERE p.book_id=b.id AND p.available=1 AND substr(p.path, 1, length(?1))=?1 COLLATE NOCASE)",
+                    )?
+                    .query_map([&prefix], |r| r.get(0))?
+                    .collect::<Result<_, _>>()?;
+                for id in &ids {
+                    t.execute("UPDATE books SET upload_state='queued' WHERE id=?1", [id])?;
+                }
+                Ok(ids)
+            })?);
+        }
+        if !queued.is_empty() {
+            (self.emit)(CoreEvent::LibraryChanged(queued));
+        }
+        Ok(())
+    }
+
+    /// Story 3: report this Device's Downloads when they changed since the last report.
+    fn report_downloads(&self, cl: &Client) -> Result<(), NetError> {
+        let (ids, last) = self
+            .db
+            .with(|c| {
+                let ids: Vec<String> = c
+                    .prepare("SELECT sync_id FROM books WHERE sync_id IS NOT NULL AND download_state='downloaded' AND trashed=0 ORDER BY sync_id")?
+                    .query_map([], |r| r.get(0))?
+                    .collect::<Result<_, _>>()?;
+                Ok((ids, local::state(c, "downloads_reported")?))
+            })
+            .map_err(|e| NetError::Server(0, e.message))?;
+        let key = hex::encode(Sha256::digest(format!("{}|{}", self.state("device_id").unwrap_or_default(), ids.join(",")).as_bytes()));
+        if last.as_deref() == Some(key.as_str()) {
+            return Ok(());
+        }
+        cl.put_downloads(&ids)?;
+        self.db.tx(|t| local::set_state(t, "downloads_reported", Some(&key))).map_err(|e| NetError::Server(0, e.message))
+    }
+
     /// Upload books queued by Add to Library: dedupe by SHA-256, 32 MiB chunks (resumable), then link the book
     /// and record everything it carries.
     fn uploads(&self, cl: &Client) -> Result<(), NetError> {
@@ -664,7 +737,8 @@ impl Engine {
         Ok(())
     }
 
-    /// Download by rule: everything (desktop default), Kept books, and books read on another Device.
+    /// Download by rule: everything (desktop default), Kept books, books in collections kept offline here, and books
+    /// read on another Device.
     fn downloads(&self, _cl: &Client) -> Result<(), NetError> {
         let everything = self.db.get_setting("sync.downloadEverything").ok().flatten().and_then(|v| v.as_bool()).unwrap_or(true);
         let ids: Vec<String> = self
@@ -673,6 +747,7 @@ impl Engine {
                 if everything {
                     t.execute("UPDATE books SET download_state='queued' WHERE sync_id IS NOT NULL AND download_state='none' AND trashed=0", [])?;
                 }
+                t.execute(&format!("UPDATE books SET download_state='queued' WHERE sync_id IS NOT NULL AND download_state='none' AND trashed=0 AND id IN ({KEPT_OFFLINE})"), [])?;
                 Ok(t.prepare("SELECT id FROM books WHERE download_state='queued' AND trashed=0 ORDER BY kept DESC, last_opened_at DESC")?
                     .query_map([], |r| r.get(0))?
                     .collect::<Result<_, _>>()?)
@@ -777,7 +852,7 @@ impl Engine {
                 return Ok(out);
             }
             let cands: Vec<(String, f64)> = t
-                .prepare("SELECT id, file_size FROM books WHERE owned_file=0 AND download_state='downloaded' AND kept=0 ORDER BY COALESCE(last_opened_at,0) ASC")?
+                .prepare(&format!("SELECT id, file_size FROM books WHERE owned_file=0 AND download_state='downloaded' AND kept=0 AND id NOT IN ({KEPT_OFFLINE}) ORDER BY COALESCE(last_opened_at,0) ASC"))?
                 .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
                 .collect::<Result<_, _>>()?;
             for (id, size) in cands {
@@ -800,6 +875,10 @@ impl Engine {
         Ok(())
     }
 }
+
+/// Books in a collection this Device keeps offline.
+const KEPT_OFFLINE: &str = "SELECT bc.book_id FROM book_collections bc JOIN collections c ON c.id=bc.collection_id \
+    JOIN json_each(c.keep_offline) j JOIN sync_state s ON s.key='device_id' AND s.value=j.value";
 
 fn read_elsewhere(c: &rusqlite::Connection) -> bool {
     c.query_row("SELECT value FROM settings WHERE key='sync.readElsewhere'", [], |r| r.get::<_, String>(0))

@@ -121,6 +121,16 @@ impl Client {
             .map_err(|e| NetError::Offline(e.to_string()))
     }
 
+    /// Tell the server which Synced Books this Device holds a Download of (story 3).
+    pub fn put_downloads(&self, book_ids: &[String]) -> NetRes<()> {
+        self.agent
+            .put(&format!("{}/api/v1/downloads", self.base))
+            .set("Authorization", &self.auth())
+            .send_json(serde_json::json!({ "book_ids": book_ids }))
+            .map_err(map_err)?;
+        Ok(())
+    }
+
     /// Download a book into `part`, resuming from its current length (`Range`). `progress(done, total)`.
     pub fn download(&self, book_id: &str, part: &Path, cancel: &AtomicBool, progress: &mut dyn FnMut(u64, u64)) -> NetRes<()> {
         let have = std::fs::metadata(part).map(|m| m.len()).unwrap_or(0);

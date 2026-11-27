@@ -14,7 +14,7 @@ use super::model::*;
 use super::sync::local;
 use serde_json::json;
 
-pub const SCHEMA_VERSION: i32 = 3;
+pub const SCHEMA_VERSION: i32 = 4;
 
 /// Each entry migrates from version `index` to `index + 1`. Never edit a shipped entry; append.
 const MIGRATIONS: &[&str] = &[r#"
@@ -115,7 +115,9 @@ CREATE TABLE index_ranges(
   hi INTEGER NOT NULL
 );
 CREATE INDEX index_ranges_book ON index_ranges(book_id);
-"#, super::sync::local::MIGRATION];
+"#, super::sync::local::MIGRATION, r#"
+ALTER TABLE collections ADD COLUMN keep_offline TEXT;
+"#];
 
 #[derive(Clone)]
 pub struct Db {
@@ -411,9 +413,11 @@ impl Db {
         self.with(|c| {
             let mut s = c.prepare(
                 "SELECT c.id, c.name, (SELECT COUNT(*) FROM book_collections bc JOIN books b ON b.id=bc.book_id \
-                 WHERE bc.collection_id=c.id AND b.removed=0) FROM collections c ORDER BY c.name COLLATE NOCASE",
+                 WHERE bc.collection_id=c.id AND b.removed=0), \
+                 EXISTS(SELECT 1 FROM json_each(c.keep_offline) j JOIN sync_state s ON s.key='device_id' AND s.value=j.value) \
+                 FROM collections c ORDER BY c.name COLLATE NOCASE",
             )?;
-            let v = s.query_map([], |r| Ok(Collection { id: r.get(0)?, name: r.get(1)?, count: r.get(2)? }))?
+            let v = s.query_map([], |r| Ok(Collection { id: r.get(0)?, name: r.get(1)?, count: r.get(2)?, keep_offline: r.get(3)? }))?
                 .collect::<Result<Vec<_>, _>>()?;
             Ok(v)
         })
@@ -428,7 +432,7 @@ impl Db {
             t.execute("INSERT INTO collections(id,name,created_at) VALUES(?1,?2,?3)", params![id, name, now_ms()])
                 .map_err(|_| Error::invalid("You already have a collection with that name."))?;
             local::record_collection(t, &id, Some(name), false)?;
-            Ok(Collection { id: id.clone(), name: name.into(), count: 0 })
+            Ok(Collection { id: id.clone(), name: name.into(), count: 0, keep_offline: false })
         })
     }
     pub fn rename_collection(&self, id: &str, name: &str) -> Res<()> {

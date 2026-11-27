@@ -212,8 +212,17 @@
     if (!c) return [];
     return [
       { id: 'rename', label: 'Rename…', icon: 'edit', onselect: () => (lib.collectionDialog = { rename: c }) },
+      ...(paired() ? [{ id: 'offline', label: 'Keep offline on this Device', checked: c.keepOffline, onselect: () => void keepOffline(c) }] : []),
       { id: 'delete', label: 'Delete collection', icon: 'trash', danger: true, onselect: () => void deleteCollection(c) },
     ];
+  }
+  async function keepOffline(c: Collection) {
+    try {
+      await core.keepCollectionOffline(c.id, !c.keepOffline);
+      await reload();
+    } catch (err) {
+      reportError(err, 'Couldn’t change that.');
+    }
   }
   async function deleteCollection(c: Collection) {
     try {

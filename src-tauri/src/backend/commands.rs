@@ -341,6 +341,12 @@ pub async fn keep_on_device(core: C<'_>, id: String, keep: bool) -> Res<()> {
 
 #[tauri::command]
 #[specta::specta]
+pub async fn keep_collection_offline(core: C<'_>, id: String, keep: bool) -> Res<()> {
+    core.sync.keep_collection_offline(&id, keep)
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn remove_download(core: C<'_>, id: String) -> Res<()> {
     core.sync.remove_download(&id)
 }

@@ -135,7 +135,7 @@ export function createFakeRuntime(): CoreRuntime {
     if (e.wordCount) b.wordCount = e.wordCount;
     for (const name of e.collections ?? []) {
       let c = [...collections.values()].find((x) => x.name === name);
-      if (!c) collections.set((c = { id: uid(), name, count: 0 }).id, c), membership.set(c.id, new Set());
+      if (!c) collections.set((c = { id: uid(), name, count: 0, keepOffline: false }).id, c), membership.set(c.id, new Set());
       membership.get(c.id)!.add(b.id);
     }
   };
@@ -373,7 +373,7 @@ export function createFakeRuntime(): CoreRuntime {
       const n = name.trim();
       if (!n) fail('Invalid', 'A collection needs a name.');
       if ([...collections.values()].some((c) => c.name.toLowerCase() === n.toLowerCase())) fail('Invalid', 'You already have a collection with that name.');
-      const c = { id: uid(), name: n, count: 0 };
+      const c = { id: uid(), name: n, count: 0, keepOffline: false };
       collections.set(c.id, c);
       membership.set(c.id, new Set());
       return c;
@@ -533,6 +533,11 @@ export function createFakeRuntime(): CoreRuntime {
     keepOnDevice: async (id, keep) => {
       const b = books.get(id);
       if (b) books.set(id, { ...b, kept: keep });
+      return null;
+    },
+    keepCollectionOffline: async (id, keep) => {
+      const c = collections.get(id);
+      if (c) c.keepOffline = keep;
       return null;
     },
     removeDownload: async () => null,

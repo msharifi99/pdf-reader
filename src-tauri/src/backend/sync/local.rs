@@ -627,6 +627,12 @@ fn apply_collection(c: &Connection, rec: &Record, fx: &mut Effects) -> Res<bool>
     } else if w.contains_key("name") {
         c.execute("UPDATE collections SET name=?2 WHERE id=?1", params![rec.id, name])?;
     }
+    if let Some(set) = w.get("keep_offline_devices").or_else(|| (!exists).then(|| val(rec, "keep_offline_devices"))) {
+        let set = set.is_array().then(|| set.to_string());
+        c.execute("UPDATE collections SET keep_offline=?2 WHERE id=?1", params![rec.id, set])?;
+        let books: Vec<String> = c.prepare("SELECT book_id FROM book_collections WHERE collection_id=?1")?.query_map([&rec.id], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        books.iter().for_each(|b| fx.book(b));
+    }
     Ok(true)
 }
 

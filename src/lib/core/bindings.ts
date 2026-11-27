@@ -103,6 +103,7 @@ export const commands = {
 	/**  Remove from Library (to the server's Trash, on every Device), or `restore` it from there. */
 	removeFromLibrary: (id: string, restore: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_from_library", { id, restore }, options),
 	keepOnDevice: (id: string, keep: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("keep_on_device", { id, keep }, options),
+	keepCollectionOffline: (id: string, keep: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("keep_collection_offline", { id, keep }, options),
 	removeDownload: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_download", { id }, options),
 	/**  Start downloading a Synced Book; progress arrives as `DownloadProgress` events. */
 	downloadBook: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("download_book", { id }, options),
@@ -240,6 +241,8 @@ export type Collection = {
 	id: string,
 	name: string,
 	count: number,
+	/**  "Keep offline on this Device" (story 15): its books are downloaded and never evicted here. */
+	keepOffline: boolean,
 };
 
 export type DictDefinition = {

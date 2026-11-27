@@ -184,6 +184,8 @@ pub struct Collection {
     pub id: String,
     pub name: String,
     pub count: i32,
+    /// "Keep offline on this Device" (story 15): its books are downloaded and never evicted here.
+    pub keep_offline: bool,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, Type, PartialEq, Eq)]

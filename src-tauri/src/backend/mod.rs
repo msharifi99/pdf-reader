@@ -121,6 +121,8 @@ impl Core {
             for r in roots.iter().filter(|r| r.is_dir()) {
                 let _ = watcher::scan_folder(&self.db, &self.emit, r);
             }
+            // New files in a "Send to Library" folder go up on the next round.
+            self.sync.sync_now();
         }
         Ok(())
     }

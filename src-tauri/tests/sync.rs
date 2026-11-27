@@ -191,3 +191,54 @@ fn pairing_matches_the_same_file_instead_of_listing_it_twice() {
     assert_eq!(anns[0].anchor.0["quote"]["exact"], "mine");
     assert_eq!(a.core.db.get_progress(&book.id).unwrap().unwrap().locator.0["page"], 7);
 }
+
+#[test]
+fn send_to_library_folders_keep_offline_collections_and_the_downloads_report() {
+    let s = server();
+    let a = device(&s, "PC");
+    let b = device(&s, "Laptop");
+    let files = tempfile::tempdir().unwrap();
+    let send = files.path().join("Send");
+    fs::create_dir(&send).unwrap();
+    let one = a.core.db.register(&pdf(&send, "one.pdf", "one"), true).unwrap().unwrap().book;
+    let two = a.core.db.register(&pdf(&send, "two.pdf", "two"), true).unwrap().unwrap().book;
+    let other = a.core.db.register(&pdf(files.path(), "other.pdf", "other"), true).unwrap().unwrap().book;
+
+    // A "Send to Library" folder adds every book in it, and only those.
+    let folder = fs::canonicalize(&send).unwrap().to_string_lossy().trim_start_matches(r"\\?\").to_string();
+    a.core.db.set_setting("sync.sendFolders", &json!([folder])).unwrap();
+    a.sync();
+    a.sync();
+    assert!(a.book(&one.id).synced && a.book(&two.id).synced);
+    assert!(!a.book(&other.id).synced);
+    let trip = a.core.db.create_collection("Trip").unwrap();
+    a.core.db.add_to_collection(&one.id, &trip.id).unwrap();
+    a.sync();
+
+    // The Laptop downloads only by rule; keeping "Trip" offline brings its book and protects it from eviction.
+    b.core.db.set_setting("sync.downloadEverything", &json!(false)).unwrap();
+    b.core.db.set_setting("sync.readElsewhere", &json!(false)).unwrap();
+    b.sync();
+    let on_b = |title: &str| b.core.db.list_books(&ListQuery::default()).unwrap().into_iter().find(|x| x.title == title).unwrap();
+    assert_eq!(on_b("one").download_state, "none");
+    let trip_b = b.core.db.list_collections().unwrap().into_iter().find(|c| c.name == "Trip").unwrap();
+    assert!(!trip_b.keep_offline);
+    b.core.sync.keep_collection_offline(&trip_b.id, true).unwrap();
+    b.core.db.set_setting("sync.storageLimitMb", &json!(0.000001)).unwrap();
+    b.sync();
+    assert_eq!((on_b("one").download_state.as_str(), on_b("two").download_state.as_str()), ("downloaded", "none"));
+    assert!(b.core.db.list_collections().unwrap().iter().any(|c| c.id == trip_b.id && c.keep_offline));
+
+    // The choice is per Device: the PC sees the collection, not kept offline there.
+    a.sync();
+    assert!(!a.core.db.list_collections().unwrap().iter().find(|c| c.id == trip.id).unwrap().keep_offline);
+
+    // Each Device's Downloads reach the web UI's Devices page.
+    let agent = ureq::AgentBuilder::new().redirects(0).build();
+    let res = agent.post(&format!("{}/login", s.url)).send_form(&[("token", ADMIN)]).unwrap();
+    let cookie = res.header("set-cookie").unwrap().split(';').next().unwrap().to_string();
+    let html = agent.get(&format!("{}/devices", s.url)).set("Cookie", &cookie).call().unwrap().into_string().unwrap();
+    let row = |name: &str| html.split("<tr>").find(|r| r.contains(&format!("<td>{name}</td>"))).unwrap_or_else(|| panic!("{html}")).to_string();
+    assert!(row("PC").contains("2 books"), "{}", row("PC"));
+    assert!(row("Laptop").contains("1 book ·"), "{}", row("Laptop"));
+}

@@ -95,6 +95,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             bc::add_to_library,
             bc::remove_from_library,
             bc::keep_on_device,
+            bc::keep_collection_offline,
             bc::remove_download,
             bc::download_book,
             bc::cancel_download,
