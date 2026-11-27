@@ -75,7 +75,7 @@
 
 {#if !paired()}
   <SettingGroup title="Pair with your Quire Server">
-    <SettingRow label="Server" description="Sign in to your Quire Server’s web page, choose “New pairing code”, and enter it here. The code works once, for 10 minutes." keywords="pair server sync homelab" stacked>
+    <SettingRow label="Server" description="Sign in to your Quire Server’s web page, choose “Pair a Device”, and enter the code here. The code works once, for 10 minutes." keywords="pair server sync homelab" stacked>
       <form class="pair" onsubmit={(e) => (e.preventDefault(), void pair())} data-testid="sync-pair">
         <TextField label="Server address" bind:value={serverUrl} placeholder="https://quire.example.com" autocomplete="off" />
         <TextField label="Address at home (optional)" bind:value={lanUrl} placeholder="https://quire.lan.example.com" hint="Used first when it answers, so syncing at home stays on your network." autocomplete="off" />

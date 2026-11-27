@@ -75,3 +75,20 @@ Why:
 1. The e-ink client (phase 3) uses its own `SSLSocketFactory`: TLS 1.2 switched on, and a trust manager over the bundled `roots.pem` (ISRG X1/X2 and the GTS roots). It uses it for both hostnames; the public one passes with it too.
 2. The LAN vhost for `quire.homelab-internal.rebbin.dev` in Caddy adds one TLS 1.2 suite, `TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA`, to Go's defaults. TLS 1.3 clients are unaffected, and other vhosts keep the defaults. This is live on the homelab (Caddyfile, not in git).
 3. The PRD's Risk 1 fallback (a LAN-only plain-HTTP listener) is not needed.
+
+## Phase 3 done-when: a highlight crosses both ways — passes (2026-11-27)
+
+Against the deployed server (public host for the PC; the Fidibook on Wi-Fi), with *Alice's Adventures in Wonderland*
+(26 KB EPUB, a single spine file) added to the Remote Library from the Fidibook.
+
+- **Fidibook → PC.** "This" highlighted on e-ink page 5 reached the server within the 30 s trigger
+  (`reflow.spine` 0, quote with prefix and suffix, `native` mupdf). The PC downloaded the book (Download every book),
+  opened it at the Fidibook's place and showed the highlight on the right word. The desktop added its `cfiRange` to
+  the anchor.
+- **PC → Fidibook.** A green highlight starting mid-word ("fully printed on it in l") reached the server with a CFI
+  range and quote; after a close and reopen the Fidibook drew it in place across the line break (green is the e-ink
+  underline style).
+- Found and fixed on the way: e-ink uploads now send title and author (books arrived untitled); both clients' pairing
+  hints name the server's real button, "Pair a Device".
+- The deployed server predates `GET /api/v1/events`, so the desktop syncs on reconnect backoff and focus rather than
+  live. Redeploy to get push updates.
