@@ -221,7 +221,7 @@ fn devices_report_downloads_and_backups_run_nightly() {
         rt.block_on(quire_server::backup(state, now + day * 86_400_000)).unwrap().expect("one snapshot per day");
     }
     assert!(rt.block_on(quire_server::backup(state, now + 9 * 86_400_000)).unwrap().is_none(), "once a day");
-    let kept: Vec<_> = std::fs::read_dir(state.cfg.data.join("backups")).unwrap().flatten().collect();
+    let kept: Vec<_> = std::fs::read_dir(state.cfg.data.join("db").join("backups")).unwrap().flatten().collect();
     assert_eq!(kept.len(), 7);
     let snap = rusqlite::Connection::open(kept[0].path()).unwrap();
     assert_eq!(snap.query_row("SELECT count(*) FROM books", [], |r| r.get::<_, i64>(0)).unwrap(), 2, "a working copy of the database");

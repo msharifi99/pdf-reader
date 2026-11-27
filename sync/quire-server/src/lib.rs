@@ -201,10 +201,10 @@ pub fn router(s: Shared) -> Router {
 
 const BACKUPS_KEPT: usize = 7;
 
-/// Nightly backup (PRD "Operations"): a `VACUUM INTO` snapshot of the database, one per UTC day, in `data/backups/`,
+/// Nightly backup (PRD "Operations"): a `VACUUM INTO` snapshot of the database, one per UTC day, in `data/db/backups/`,
 /// the last 7 kept. `files/` and `covers/` are content-addressed and never rewritten, so a plain rsync of them alongside is consistent.
 pub async fn backup(s: &Shared, now: u64) -> Result<Option<PathBuf>, Error> {
-    let dir = s.cfg.data.join("backups");
+    let dir = s.cfg.data.join("db").join("backups");
     std::fs::create_dir_all(&dir)?;
     let (y, m, d) = library::ymd(now);
     let path = dir.join(format!("quire-{y:04}-{m:02}-{d:02}.db"));
