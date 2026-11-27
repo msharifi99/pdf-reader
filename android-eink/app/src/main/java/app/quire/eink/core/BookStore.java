@@ -29,7 +29,9 @@ public final class BookStore {
     /** A collection and the number of (visible) books in it. */
     public static final class BookCollection {
         public final long id; public final String name; public int count;   // count: the add-to-collection sheet adjusts it live
-        BookCollection(long id, String name, int count) { this.id = id; this.name = name; this.count = count; }
+        /** Kept offline on this Device (sync story 15). */
+        public final boolean offline;
+        BookCollection(long id, String name, int count, boolean offline) { this.id = id; this.name = name; this.count = count; this.offline = offline; }
     }
 
     private static final String COLS = "b.id,b.path,b.format,b.title,b.author,b.size,b.added_at,b.last_opened_at," +
@@ -251,8 +253,8 @@ public final class BookStore {
     public List<BookCollection> collections() {
         List<BookCollection> out = new ArrayList<>();
         Cursor c = db().rawQuery("SELECT c.id,c.name,(SELECT COUNT(*) FROM collection_books cb JOIN books b ON b.id=cb.book_id " +
-                "WHERE cb.collection_id=c.id AND b.hidden=0 AND b.trashed=0) FROM collections c ORDER BY c.name COLLATE LOCALIZED", null);
-        try { while (c.moveToNext()) out.add(new BookCollection(c.getLong(0), c.getString(1), c.getInt(2))); } finally { c.close(); }
+                "WHERE cb.collection_id=c.id AND b.hidden=0 AND b.trashed=0), c.offline_here FROM collections c ORDER BY c.name COLLATE LOCALIZED", null);
+        try { while (c.moveToNext()) out.add(new BookCollection(c.getLong(0), c.getString(1), c.getInt(2), c.getInt(3) == 1)); } finally { c.close(); }
         return out;
     }
 

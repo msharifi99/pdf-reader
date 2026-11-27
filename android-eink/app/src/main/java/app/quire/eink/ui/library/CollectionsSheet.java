@@ -27,7 +27,7 @@ import app.quire.eink.ui.kit.PopoverMenu;
 
 /**
  * Collections sheet (DESIGN 4.4). bookId == 0: pick the shelf to show ("All books", collections, New...), long press a
- * collection for Rename / Delete. bookId != 0: "Add to collection" with a check per collection and a Done button.
+ * collection for Rename / Delete (and, once paired, Keep offline). bookId != 0: "Add to collection" with a check per collection and a Done button.
  * Seven rows per page; more collections page with the footer inside the sheet.
  */
 final class CollectionsSheet {
@@ -145,7 +145,15 @@ final class CollectionsSheet {
     }
 
     private static void menu(final LibraryActivity a, final BottomSheet sh, View anchor, final BookStore.BookCollection c) {
-        new PopoverMenu(a)
+        PopoverMenu m = new PopoverMenu(a);
+        if (QuireApp.get().sync.status().paired()) m.add(R.drawable.ic_check, c.offline ? "Don’t keep offline" : "Keep offline on this Device", new Runnable() {
+            @Override public void run() {
+                sh.close();
+                QuireApp.get().sync.keepCollectionOffline(c.id, !c.offline);
+                a.overlays.toast(c.offline ? "‘" + c.name + "’ is no longer kept offline" : "‘" + c.name + "’ downloads on the next sync and stays here");
+            }
+        });
+        m
                 .add(R.drawable.ic_edit, "Rename…", new Runnable() {
                     @Override public void run() {
                         sh.close();

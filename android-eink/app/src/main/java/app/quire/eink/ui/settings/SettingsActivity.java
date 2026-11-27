@@ -584,7 +584,8 @@ public class SettingsActivity extends KitActivity {
                     @Override public void onClick(View v) {
                         int i = (Integer) r.getTag();
                         if (i >= folders.size()) return;
-                        folders.remove(i);
+                        java.util.Set<String> send = st.sendFolders();
+                        if (send.remove(folders.remove(i))) st.setSendFolders(send);
                         st.setScanFolders(folders);
                         foldersChanged = true;
                         pager.setCount(folders.size() + 1);
@@ -600,10 +601,28 @@ public class SettingsActivity extends KitActivity {
                 r.setTag(i);
                 View rm = ((ViewGroup) r).getChildAt(0);
                 if (i < folders.size()) {
-                    String e = folders.get(i);
+                    final String e = folders.get(i);
                     boolean flat = e.endsWith(":flat");
-                    r.setIcon(R.drawable.ic_folder).setTitle(shortPath(flat ? e.substring(0, e.length() - 5) : e)).setSubtitle(flat ? "This folder only" : "Includes subfolders");
-                    r.setOnClickListener(null);
+                    String sub = flat ? "This folder only" : "Includes subfolders";
+                    r.setIcon(R.drawable.ic_folder).setTitle(shortPath(flat ? e.substring(0, e.length() - 5) : e));
+                    if (app.sync.status().paired()) {
+                        // Sync story 7: tap to send every book here to the Remote Library.
+                        final boolean send = st.sendFolders().contains(e);
+                        r.setSubtitle(sub + (send ? " · Sends its books to the Remote Library" : " · Tap to send its books to the Remote Library"));
+                        r.setOnClickListener(new View.OnClickListener() {
+                            @Override public void onClick(View v) {
+                                java.util.Set<String> s = st.sendFolders();
+                                if (send) s.remove(e); else s.add(e);
+                                st.setSendFolders(s);
+                                if (!send) app.sync.syncNow();
+                                pager.setCount(folders.size() + 1);
+                                Ink.refresh(pager, Ink.PARTIAL);
+                            }
+                        });
+                    } else {
+                        r.setSubtitle(sub);
+                        r.setOnClickListener(null);
+                    }
                     rm.setVisibility(View.VISIBLE);
                 } else {
                     r.setIcon(R.drawable.ic_plus).setTitle("Add folder…").setSubtitle(null);

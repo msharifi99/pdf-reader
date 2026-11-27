@@ -62,6 +62,17 @@ public final class Settings {
         for (String f : folders) b.append(f).append('\n');
         p.edit().putString("scan_folders", b.toString()).apply();
     }
+    /** Scan folder entries (as in scanFolders) whose books all join the Remote Library (sync story 7). */
+    public java.util.Set<String> sendFolders() {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (String f : p.getString("send_folders", "").split("\n")) if (f.length() > 0) out.add(f);
+        return out;
+    }
+    public void setSendFolders(java.util.Set<String> folders) {
+        StringBuilder b = new StringBuilder();
+        for (String f : folders) b.append(f).append('\n');
+        p.edit().putString("send_folders", b.toString()).apply();
+    }
     public long lastScanAt() { return p.getLong("last_scan", 0); }
     public void setLastScanAt(long ms) { p.edit().putLong("last_scan", ms).apply(); }
 

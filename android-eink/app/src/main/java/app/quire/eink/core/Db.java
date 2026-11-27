@@ -13,7 +13,7 @@ import android.util.Log;
  * ids are integers here and the desktop's "locator" is our opaque "position" string.
  */
 public final class Db extends SQLiteOpenHelper {
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
     public Db(Context c) { super(c, "quire.db", null, VERSION); }
 
     @Override public void onConfigure(SQLiteDatabase db) {
@@ -116,6 +116,12 @@ public final class Db extends SQLiteOpenHelper {
                     "CREATE TABLE sync_outbox(seq INTEGER PRIMARY KEY AUTOINCREMENT, op_id TEXT NOT NULL UNIQUE, entity TEXT NOT NULL, entity_id TEXT NOT NULL, fields TEXT NOT NULL, UNIQUE(entity, entity_id))",
                     "CREATE TABLE sync_pending(entity TEXT NOT NULL, entity_id TEXT NOT NULL, record TEXT NOT NULL, PRIMARY KEY(entity, entity_id))",
             }) db.execSQL(sql);
+        }
+        if (from < 3) {
+            // Sync phase 4: a collection's synced "Keep offline" Device set (JSON), and whether it holds this Device
+            // (SQLite 3.7.11 has no json_each, so that is worked out when the set arrives).
+            db.execSQL("ALTER TABLE collections ADD COLUMN keep_offline TEXT");
+            db.execSQL("ALTER TABLE collections ADD COLUMN offline_here INTEGER NOT NULL DEFAULT 0");
         }
     }
 }

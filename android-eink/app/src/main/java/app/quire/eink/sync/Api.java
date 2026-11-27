@@ -217,6 +217,15 @@ public final class Api {
         json(c);
     }
 
+    /** Story 3: the Synced Books this Device holds a copy of (replaces the last report). */
+    public void putDownloads(List<String> bookIds) throws Failure {
+        try {
+            send(authed("/api/v1/downloads", "PUT", 60000), Json.map("book_ids", bookIds));
+        } catch (IOException e) {
+            throw Failure.offline(e);
+        }
+    }
+
     public Object uploadComplete(String upload) throws Failure {
         try {
             return json(authed("/api/v1/uploads/" + upload + "/complete", "POST", 120000));

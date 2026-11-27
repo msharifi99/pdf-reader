@@ -224,6 +224,7 @@ public final class SyncEngine {
                     Local.setState(d, "server_url", server);
                     Local.setState(d, "lan_url", lan);
                     Local.setState(d, "cursor", "0");
+                    d.execSQL("UPDATE collections SET keep_offline=NULL, offline_here=0");   // the server sends the sets again
                     Local.recordAllCollections(d);
                     d.setTransactionSuccessful();
                 } finally { d.endTransaction(); }
@@ -252,6 +253,7 @@ public final class SyncEngine {
                 }
                 d.execSQL("DELETE FROM books WHERE trashed=1 AND owned_file=0");
                 d.execSQL("UPDATE books SET sync_id=NULL, trashed=0, upload_state=NULL, kept=0");
+                d.execSQL("UPDATE collections SET keep_offline=NULL, offline_here=0");
                 d.execSQL("DELETE FROM sync_state");
                 d.execSQL("DELETE FROM sync_meta");
                 d.execSQL("DELETE FROM sync_outbox");
@@ -295,6 +297,29 @@ public final class SyncEngine {
             if (keep) db().execSQL("UPDATE books SET download_state='queued' WHERE id=? AND download_state='cloud'", new Object[]{bookId});
             books.changed();
             if (keep) syncNow();
+        } });
+    }
+
+    /** "Keep offline on this Device" for a collection (story 15): its books download here and are never evicted. */
+    public void keepCollectionOffline(final long collectionId, final boolean keep) {
+        bg.post(new Runnable() { @Override public void run() {
+            SQLiteDatabase d = db();
+            String dev = Local.device(d), uuid = null, cur = null;
+            if (dev == null) return;
+            Cursor c = d.rawQuery("SELECT uuid, keep_offline FROM collections WHERE id=?", new String[]{Long.toString(collectionId)});
+            try { if (c.moveToFirst()) { uuid = c.getString(0); cur = c.getString(1); } } finally { c.close(); }
+            if (uuid == null) return;
+            List<String> set = new ArrayList<>();
+            try {
+                List<Object> l = cur == null ? null : Json.arr(Json.parse(cur));
+                if (l != null) for (Object o : l) if (o instanceof String && !o.equals(dev)) set.add((String) o);
+            } catch (RuntimeException ignored) {}
+            if (keep) set.add(dev);
+            java.util.Collections.sort(set);
+            Local.setKeepOffline(d, collectionId, set);
+            Local.record(d, Merge.COLLECTION, uuid, Json.map("keep_offline_devices", set));
+            books.changed();
+            syncNow();
         } });
     }
 
@@ -342,6 +367,7 @@ public final class SyncEngine {
         Api api = client();
         if (api == null) { refreshStatus(ERROR, "The Device token is missing. Pair again in Settings › Sync."); return; }
         refreshStatus(SYNCING, null);
+        queueSendFolders();
         try {
             exchange(api);
             uploads(api);
@@ -352,6 +378,8 @@ public final class SyncEngine {
             Local.setState(d, "revoked", null);
             via = api.base;
             evict();
+            try { reportDownloads(api); }
+            catch (Api.Failure f) { if (f.kind != Api.Failure.SERVER) throw f; Log.w(TAG, "downloads report: " + f.userMessage()); }
             refreshStatus(IDLE, null);
         } catch (Api.Failure f) {
             if (f.kind == Api.Failure.UNAUTHORIZED) {
@@ -471,6 +499,42 @@ public final class SyncEngine {
         } catch (java.security.NoSuchAlgorithmException e) { throw new IOException(e.toString()); }
     }
 
+    /** Story 7: scan folders marked "Send to Library" add every book in them (a failed or removed one isn't retried). */
+    void queueSendFolders() {
+        Set<String> send = settings.sendFolders();
+        if (send.isEmpty()) return;
+        SQLiteDatabase d = db();
+        List<Long> ids = new ArrayList<>();
+        Cursor c = d.rawQuery("SELECT id, path FROM books WHERE sync_id IS NULL AND upload_state IS NULL AND download_state='local' AND hidden=0 AND missing=0", null);
+        try { while (c.moveToNext()) if (inFolders(send, c.getString(1))) ids.add(c.getLong(0)); } finally { c.close(); }
+        for (long id : ids) d.execSQL("UPDATE books SET upload_state='queued' WHERE id=?", new Object[]{id});
+        if (!ids.isEmpty()) books.changed();
+    }
+
+    /** Whether {@code path} is in one of the scan folder entries ("dir" with subfolders, "dir:flat" without). */
+    static boolean inFolders(Set<String> folders, String path) {
+        String p = path.startsWith("/mnt/sdcard/") ? path.substring(4) : path;
+        for (String f : folders) {
+            boolean flat = f.endsWith(":flat");
+            String dir = (flat ? f.substring(0, f.length() - 5) : f).replaceAll("/+$", "") + "/";
+            if (dir.startsWith("/mnt/sdcard/")) dir = dir.substring(4);
+            if (p.startsWith(dir) && (!flat || p.indexOf('/', dir.length()) < 0)) return true;
+        }
+        return false;
+    }
+
+    /** Story 3: tell the server which Synced Books are on this Device, when that changed since the last report. */
+    void reportDownloads(Api api) throws Api.Failure {
+        SQLiteDatabase d = db();
+        List<String> ids = new ArrayList<>();
+        Cursor c = d.rawQuery("SELECT sync_id FROM books WHERE sync_id IS NOT NULL AND trashed=0 AND download_state IN ('local','downloaded') ORDER BY sync_id", null);
+        try { while (c.moveToNext()) ids.add(c.getString(0)); } finally { c.close(); }
+        String key = Local.device(d) + "|" + android.text.TextUtils.join(",", ids);
+        if (key.equals(Local.state(d, "downloads_reported"))) return;
+        api.putDownloads(ids);
+        Local.setState(d, "downloads_reported", key);
+    }
+
     /** Books added to the Remote Library here: hash, then a chunked, resumable upload (or a link if the server has the file). */
     void uploads(Api api) throws Api.Failure {
         SQLiteDatabase d = db();
@@ -557,6 +621,7 @@ public final class SyncEngine {
     void downloads(Api api) throws Api.Failure {
         SQLiteDatabase d = db();
         if (settings.syncDownloadEverything()) d.execSQL("UPDATE books SET download_state='queued' WHERE download_state='cloud' AND trashed=0");
+        d.execSQL("UPDATE books SET download_state='queued' WHERE download_state='cloud' AND trashed=0 AND id IN (" + KEPT_OFFLINE + ")");
         for (long id : Local.ids(d, "SELECT id FROM books WHERE download_state='queued' AND trashed=0 ORDER BY last_opened_at DESC")) {
             try { downloadOne(api, id); }
             catch (Api.Failure f) {
@@ -619,6 +684,9 @@ public final class SyncEngine {
         downloadEvent(id, target.length(), target.length(), "done", null);
     }
 
+    /** Books in a collection kept offline on this Device. */
+    static final String KEPT_OFFLINE = "SELECT cb.book_id FROM collection_books cb JOIN collections c ON c.id=cb.collection_id WHERE c.offline_here=1";
+
     /** Past the storage limit: remove the Downloads opened longest ago (never kept ones, never the open book). */
     void evict() {
         long limit = settings.syncStorageLimitMb() * 1024L * 1024L;
@@ -626,7 +694,7 @@ public final class SyncEngine {
         SQLiteDatabase d = db();
         long used = Math.max(0, Local.num(d, "SELECT SUM(size) FROM books WHERE download_state='downloaded' AND owned_file=0"));
         if (used <= limit) return;
-        Cursor c = d.rawQuery("SELECT id, size FROM books WHERE download_state='downloaded' AND owned_file=0 AND kept=0 AND id<>? ORDER BY last_opened_at ASC, id",
+        Cursor c = d.rawQuery("SELECT id, size FROM books WHERE download_state='downloaded' AND owned_file=0 AND kept=0 AND id<>? AND id NOT IN (" + KEPT_OFFLINE + ") ORDER BY last_opened_at ASC, id",
                 new String[]{Long.toString(openBookId)});
         List<long[]> l = new ArrayList<>();
         try { while (c.moveToNext()) l.add(new long[]{c.getLong(0), c.getLong(1)}); } finally { c.close(); }

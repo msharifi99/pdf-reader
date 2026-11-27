@@ -533,7 +533,19 @@ public final class Local {
             db.execSQL("UPDATE collections SET name=? WHERE id=?", new Object[]{name, exists});
             fx.library = true;
         }
+        if (w.containsKey("keep_offline_devices")) {
+            Object set = Merge.value(w, "keep_offline_devices");
+            setKeepOffline(db, exists >= 0 ? exists : num(db, "SELECT id FROM collections WHERE uuid=?", rec.id), set instanceof List ? (List<?>) set : null);
+            fx.library = true;
+        }
         return true;
+    }
+
+    /** Story 15: store a collection's synced "Keep offline" Device set and whether it holds this Device. */
+    public static void setKeepOffline(SQLiteDatabase db, long collection, List<?> set) {
+        String dev = device(db);
+        db.execSQL("UPDATE collections SET keep_offline=?, offline_here=? WHERE id=?",
+                new Object[]{set == null ? null : Json.write(set), dev != null && set != null && set.contains(dev) ? 1 : 0, collection});
     }
 
     static boolean applyMembership(SQLiteDatabase db, Merge.Record rec, Effects fx) {
