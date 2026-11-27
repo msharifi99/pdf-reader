@@ -41,7 +41,7 @@ Character counts inside matching EPUB spine items differ by up to ~0.6 % (whites
 
 **Script.** `sh sync/spikes/s3/run.sh <base-url> <admin-token>` pairs a throwaway Device through the web UI, uploads a random 32 MiB "PDF" as one chunk, completes the upload, downloads it back and compares SHA-256. It prints the HTTP status, time and throughput of the chunk.
 
-**Done so far.** Against a local `quire-server` (release build): `HTTP 204, 33554432 bytes`, `S3 PASS: 32 MiB chunk round-tripped intact`. That proves the server side, the body limit (`DefaultBodyLimit` 33 MiB on the chunk route) and the script.
+**Done so far.** Against a local `quire-server` (release build): `HTTP 204, 33554432 bytes`, `S3 PASS: 32 MiB chunk round-tripped intact`. The same run passed against the Docker image (`quire-server:local`, 2026-11-27). That proves the server side, the body limit (`DefaultBodyLimit` 33 MiB on the chunk route) and the script.
 
 **Not done.** The run through the real tunnel needs the server reachable at `quire.homelab.rebbin.dev`, which means deploying the stack (`homelab-stacks`) and adding the hostname and Access bypass for `/api/*` (`cloudflare-infra`). Both wait for the user's go-ahead. A no-config alternative is a Cloudflare quick tunnel (`cloudflared tunnel --url http://localhost:8080`), which tests Cloudflare's edge limits but not this zone's settings or Caddy; it needs `cloudflared` installed locally.
 

@@ -130,9 +130,12 @@ struct TokenForm {
 
 async fn login(State(s): State<Shared>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, Form(f): Form<TokenForm>) -> Result<Response, Error> {
     let Some(admin) = &s.cfg.admin_token else { return Err(Error::not_found()) };
-    s.rate_limit(&format!("login:{}", client_ip(&headers, Some(peer))), 5, 30)?;
+    // Only wrong tokens count toward the limit, so signing in often is fine and guessing is not.
+    let ip = client_ip(&headers, Some(peer));
+    s.rate_limit("login", &ip, 5, 30, false)?;
     // Compare digests so the comparison time doesn't depend on how much of the token matched.
     if sha256_hex(f.token.as_bytes()) != sha256_hex(admin.as_bytes()) {
+        s.rate_limit("login", &ip, 5, 30, true)?;
         return Ok((StatusCode::UNAUTHORIZED, login_page("Wrong token.")).into_response());
     }
     let sid = random_hex(32);

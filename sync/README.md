@@ -22,6 +22,10 @@ The two-Device convergence test can target any running server:
 QUIRE_URL=http://localhost:8080 QUIRE_ADMIN_TOKEN=<token> cargo test -p quire-server --test convergence_http -- --nocapture
 ```
 
+Verified 2026-11-27 against the Docker image (46 MB, distroless, runs as uid 65532, ~6 MiB RAM idle): three convergence runs back to back on one volume, the S3 chunk script, and another run after a container restart.
+
+Pairing and web sign-in are rate-limited per client IP: 5 wrong codes or wrong tokens per minute (30 in all). Successful ones don't count.
+
 The data folder holds `db/quire.db`, `files/<sha[0:2]>/<sha256>` (content-addressed, immutable, with in-progress uploads in `files/.uploads/`) and `covers/<book_id>.<rev>`. Back up with `VACUUM INTO` plus rsync of `files/` and `covers/`.
 
 ## Protocol notes (where phase 1 pinned down what the PRD left open)

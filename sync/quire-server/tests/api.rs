@@ -58,6 +58,17 @@ fn pairing_is_rate_limited() {
 }
 
 #[test]
+fn only_failures_count_toward_the_limits() {
+    let s = start();
+    for i in 0..8 {
+        s.pair(&format!("Device {i}")); // signs in and pairs each time
+    }
+    let wrong = || ureq::AgentBuilder::new().redirects(0).build().post(&format!("{}/login", s.url)).send_form(&[("token", "wrong")]).map_or_else(|e| e.into_response().map_or(0, |r| r.status()), |r| r.status());
+    let codes: Vec<u16> = (0..6).map(|_| wrong()).collect();
+    assert_eq!(codes, [401, 401, 401, 401, 401, 429]);
+}
+
+#[test]
 fn ops_retry_idempotently_and_feed_pages() {
     let s = start();
     let (dev, token) = s.pair("Desktop");

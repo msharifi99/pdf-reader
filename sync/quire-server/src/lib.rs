@@ -74,19 +74,23 @@ impl AppState {
         self.cfg.data.join("files").join(&sha256[..2]).join(sha256)
     }
 
-    /// Sliding one-minute window: `per_key` attempts per key and `global` in total.
-    pub(crate) fn rate_limit(&self, key: &str, per_key: usize, global: usize) -> Result<(), Error> {
+    /// Sliding one-minute window per `scope`: `per_key` attempts per key (client IP) and `global` in total.
+    /// With `record` false it only checks, so callers can count failures alone.
+    pub(crate) fn rate_limit(&self, scope: &str, key: &str, per_key: usize, global: usize, record: bool) -> Result<(), Error> {
         let now = now_ms();
+        let (key, all) = (format!("{scope}:{key}"), format!("{scope}:*"));
         let mut a = lock(&self.attempts);
         a.retain(|_, v| {
             v.retain(|t| now - t < 60_000);
             !v.is_empty()
         });
-        if a.get(key).map_or(0, Vec::len) >= per_key || a.get("*").map_or(0, Vec::len) >= global {
+        if a.get(&key).map_or(0, Vec::len) >= per_key || a.get(&all).map_or(0, Vec::len) >= global {
             return Err(Error(StatusCode::TOO_MANY_REQUESTS, "rate_limited", "Too many attempts; wait a minute.".into()));
         }
-        a.entry(key.to_string()).or_default().push(now);
-        a.entry("*".into()).or_default().push(now);
+        if record {
+            a.entry(key).or_default().push(now);
+            a.entry(all).or_default().push(now);
+        }
         Ok(())
     }
 }

@@ -18,7 +18,9 @@ pub fn normalize_code(code: &str) -> String {
 }
 
 pub async fn pair(State(s): State<Shared>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, Json(req): Json<PairRequest>) -> Result<Json<PairResponse>, Error> {
-    s.rate_limit(&client_ip(&headers, Some(peer)), 5, 30)?;
+    // Only wrong codes count toward the limit (5 per minute per IP, 30 in all): it stops guessing, not pairing.
+    let ip = client_ip(&headers, Some(peer));
+    s.rate_limit("pair", &ip, 5, 30, false)?;
     let name = req.device_name.trim().to_string();
     if name.is_empty() || name.chars().count() > 64 || !DEVICE_KINDS.contains(&req.kind.as_str()) {
         return Err(Error::bad("bad_request", "device_name must be 1-64 characters and kind one of desktop, eink, phone, web."));
@@ -46,7 +48,8 @@ pub async fn pair(State(s): State<Shared>, ConnectInfo(peer): ConnectInfo<Socket
         tx.commit()?;
         Ok(())
     })
-    .await?;
+    .await
+    .map_err(|e| if e.1 == "bad_code" { s.rate_limit("pair", &ip, 5, 30, true).err().unwrap_or(e) } else { e })?;
     Ok(Json(PairResponse { device_id, token }))
 }
 
