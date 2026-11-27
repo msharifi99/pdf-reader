@@ -90,5 +90,5 @@ Against the deployed server (public host for the PC; the Fidibook on Wi-Fi), wit
   underline style).
 - Found and fixed on the way: e-ink uploads now send title and author (books arrived untitled); both clients' pairing
   hints name the server's real button, "Pair a Device".
-- The deployed server predates `GET /api/v1/events`, so the desktop syncs on reconnect backoff and focus rather than
-  live. Redeploy to get push updates.
+- The server was then redeployed with `GET /api/v1/events` (it had predated phase 2): a Fidibook highlight reached the
+  desktop in under 45 s with the PC screen locked, so by push rather than a focus sync.
