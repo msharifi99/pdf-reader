@@ -92,3 +92,12 @@ Against the deployed server (public host for the PC; the Fidibook on Wi-Fi), wit
   hints name the server's real button, "Pair a Device".
 - The server was then redeployed with `GET /api/v1/events` (it had predated phase 2): a Fidibook highlight reached the
   desktop in under 45 s with the PC screen locked, so by push rather than a focus sync.
+
+## Phase 4 progress
+
+- Server deployed to the homelab on 2026-11-27 (DB snapshot taken first): the web UI is now Library, book pages,
+  Collections, Trash, Conflict log and Devices (with each Device's downloads), Markdown export, and browser uploads.
+  Checked live: every page answers signed in, the new APIs refuse requests without a token, and the first nightly
+  snapshot appeared in `db/backups/` on start.
+- Desktop and e-ink builds with Keep offline collections, Send to Library folders and the downloads report are tested
+  (in-process server tests, JVM tests) but not yet installed on the PC or the Fidibook.
