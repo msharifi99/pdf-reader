@@ -99,5 +99,13 @@ Against the deployed server (public host for the PC; the Fidibook on Wi-Fi), wit
   Collections, Trash, Conflict log and Devices (with each Device's downloads), Markdown export, and browser uploads.
   Checked live: every page answers signed in, the new APIs refuse requests without a token, and the first nightly
   snapshot appeared in `db/backups/` on start.
-- Desktop and e-ink builds with Keep offline collections, Send to Library folders and the downloads report are tested
-  (in-process server tests, JVM tests) but not yet installed on the PC or the Fidibook.
+- Desktop and e-ink builds installed on the PC and the Fidibook the same day. Checked live: a book uploaded and put in
+  a collection from the web UI reached both Devices (desktop within seconds over the events stream, e-ink on its next
+  sync); an author edit made on the web reached both; on the Fidibook, long-pressing the collection and choosing
+  "Keep offline on this Device" downloaded its cloud-only book; the Devices page showed each Device's downloads
+  (2 books, 74 KB). Send to Library and Keep offline on the desktop were not driven live (screen locked); the Rust test
+  covers them.
+- Installing over a running desktop app once lost the database's write-ahead log: the app came back on a stale main
+  file (unpaired, old test books). The snapshot taken before installing was restored and the app migrated and synced
+  normally; a forced kill and relaunch afterwards kept everything, so the cause is not yet known. Take a snapshot
+  (`VACUUM INTO`) and quit Quire before every desktop install until it is.
