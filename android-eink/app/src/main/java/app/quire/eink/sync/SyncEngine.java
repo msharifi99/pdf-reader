@@ -475,11 +475,11 @@ public final class SyncEngine {
     void uploads(Api api) throws Api.Failure {
         SQLiteDatabase d = db();
         for (long id : Local.ids(d, "SELECT id FROM books WHERE upload_state='queued' AND sync_id IS NULL")) {
-            Cursor c = d.rawQuery("SELECT path, format, title, author, title_user, sha256 FROM books WHERE id=?", new String[]{Long.toString(id)});
-            String path, format, title, author, sha; boolean user;
+            Cursor c = d.rawQuery("SELECT path, format, title, author, sha256 FROM books WHERE id=?", new String[]{Long.toString(id)});
+            String path, format, title, author, sha;
             try {
                 if (!c.moveToFirst()) continue;
-                path = c.getString(0); format = c.getString(1); title = c.getString(2); author = c.getString(3); user = c.getInt(4) != 0; sha = c.getString(5);
+                path = c.getString(0); format = c.getString(1); title = c.getString(2); author = c.getString(3); sha = c.getString(4);
             } finally { c.close(); }
             File f = new File(path);
             try {
@@ -488,7 +488,9 @@ public final class SyncEngine {
                     d.execSQL("UPDATE books SET sha256=? WHERE id=?", new Object[]{sha, id});
                 }
                 Map<String, Object> meta = Json.map();
-                if (user) { meta.put("title", title); meta.put("author", author); }
+                // As the desktop does: the uploader names the book, so other Devices' placeholders have a title.
+                if (title != null) meta.put("title", title);
+                if (author != null) meta.put("author", author);
                 Object started = api.uploadStart(sha, f.length(), format, meta);
                 String bookId = Json.str(Json.get(started, "book_id"));
                 if (bookId == null) {

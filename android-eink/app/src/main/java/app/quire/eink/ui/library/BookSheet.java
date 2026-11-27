@@ -115,8 +115,8 @@ public final class BookSheet {
         if (!app.sync.status().paired()) return;
         if (!b.synced()) {
             if ("queued".equals(b.uploadState)) return;
-            row(a, col, sh, R.drawable.ic_plus, "failed".equals(b.uploadState) ? "Add to Library (try again)" : "Add to Library", new Runnable() {
-                @Override public void run() { app.sync.addToLibrary(b.id); a.overlays.toast("Adding ‘" + b.title + "’ to your Library…"); }
+            row(a, col, sh, R.drawable.ic_plus, "failed".equals(b.uploadState) ? "Add to Remote Library (try again)" : "Add to Remote Library", new Runnable() {
+                @Override public void run() { app.sync.addToLibrary(b.id); a.overlays.toast("Adding ‘" + b.title + "’ to your Remote Library…"); }
             });
             return;
         }
@@ -125,14 +125,14 @@ public final class BookSheet {
                 @Override public void run() { app.sync.keepOnDevice(b.id, !b.kept); }
             });
             row(a, col, sh, R.drawable.ic_close, "Remove download", new Runnable() {
-                @Override public void run() { app.sync.removeDownload(b.id); a.overlays.toast("Removed the download. The book stays in your Library."); }
+                @Override public void run() { app.sync.removeDownload(b.id); a.overlays.toast("Removed the download. The book stays in your Remote Library."); }
             });
         } else if (!b.onDevice()) {
             row(a, col, sh, R.drawable.ic_check, "Keep on this Device", new Runnable() { @Override public void run() { app.sync.keepOnDevice(b.id, true); } });
         }
-        row(a, col, sh, R.drawable.ic_trash, "Remove from Library…", new Runnable() {
+        row(a, col, sh, R.drawable.ic_trash, "Remove from Remote Library…", new Runnable() {
             @Override public void run() {
-                Dialogs.confirm(a, "Remove from Library?", "‘" + b.title + "’ moves to the server’s Trash on every Device. You can restore it there for 30 days.", "Remove", new Runnable() {
+                Dialogs.confirm(a, "Remove from Remote Library?", "‘" + b.title + "’ moves to the server’s Trash on every Device. You can restore it there for 30 days.", "Remove", new Runnable() {
                     @Override public void run() {
                         app.sync.removeFromLibrary(b.id, false);
                         a.overlays.toast("Moved to the Trash", "Undo", new Runnable() { @Override public void run() { app.sync.removeFromLibrary(b.id, true); } });

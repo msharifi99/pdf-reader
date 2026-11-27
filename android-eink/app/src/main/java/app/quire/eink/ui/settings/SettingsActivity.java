@@ -333,7 +333,7 @@ public class SettingsActivity extends KitActivity {
         wasPaired = s.paired();
         syncRow = null;
         if (!s.paired()) {
-            row(c, "Pair with your Quire Server", "On the server’s web page choose “New pairing code”, then enter it here. A code works once, for 10 minutes.", 8)
+            row(c, "Pair with your Quire Server", "On the server’s web page choose Pair a Device, then enter the code here.", 8)
                     .setChevron(true).setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { pairDialog(null); } });
             return c;
         }
