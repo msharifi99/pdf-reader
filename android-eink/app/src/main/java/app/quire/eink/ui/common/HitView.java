@@ -105,7 +105,7 @@ public final class HitView extends View {
                 if (down && (Math.abs(e.getX() - x0) > Ink.px(Ink.PRESS_SLOP) || Math.abs(e.getY() - y0) > Ink.px(Ink.PRESS_SLOP))) cancel();
                 return true;
             case MotionEvent.ACTION_UP:
-                if (down) { down = false; Ink.refresh(this, Ink.FAST); h.postDelayed(settle, 250); performClick(); }
+                if (down) { down = false; Ink.refresh(this, Ink.PARTIAL); performClick(); }   // not FAST: the click redraws text
                 return true;
             case MotionEvent.ACTION_CANCEL:
                 if (down) cancel();

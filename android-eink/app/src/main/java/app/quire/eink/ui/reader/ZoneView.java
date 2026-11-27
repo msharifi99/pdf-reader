@@ -61,9 +61,9 @@ abstract class ZoneView extends View {
         int z = down;
         down = -1;
         zoneRect(z, tmp);
-        Ink.refresh(this, Ink.FAST, tmp);
         removeCallbacks(settle);
+        if (fire) { Ink.refresh(this, Ink.PARTIAL, tmp); onZone(z); return; }   // the page turn must not draw in A2
+        Ink.refresh(this, Ink.FAST, tmp);
         postDelayed(settle, 250);
-        if (fire) onZone(z);
     }
 }

@@ -219,7 +219,7 @@ public final class HighlightsTab implements ContentsPanel.ExtraTab {
                 case MotionEvent.ACTION_UP: {
                     int i = pressed;
                     pressed = -1;
-                    if (i >= 0 && i < items.size()) { Row r = items.get(i).row; invalidate(); host.jump(r.position, r.fraction); }
+                    if (i >= 0 && i < items.size()) { Row r = items.get(i).row; Ink.refresh(this, Ink.PARTIAL); host.jump(r.position, r.fraction); }
                     return true;
                 }
                 case MotionEvent.ACTION_CANCEL:

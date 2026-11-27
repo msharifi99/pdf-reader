@@ -48,7 +48,7 @@ final class Press {
                 if (down) {
                     down = false;
                     if (trace) upAt = e.getEventTime();
-                    if (visual) { Ink.refresh(v, Ink.FAST); v.postDelayed(settle, 250); }
+                    if (visual) Ink.refresh(v, Ink.PARTIAL);   // not FAST: the panel mode is sticky, and tap() redraws text
                     owner.tap(x0, y0);
                 }
                 return true;

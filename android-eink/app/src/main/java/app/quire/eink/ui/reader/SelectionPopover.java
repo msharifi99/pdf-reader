@@ -120,7 +120,7 @@ public final class SelectionPopover extends View {
                 int cell = down;
                 if (cell >= 0) {
                     down = -1;
-                    invalidate();
+                    Ink.refresh(this, Ink.PARTIAL);
                     if (listener != null) { if (cell < 4) listener.style(cell); else listener.action(actions[cell - 4]); }
                 }
                 return true;

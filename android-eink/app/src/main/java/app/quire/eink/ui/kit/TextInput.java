@@ -17,7 +17,8 @@ import android.widget.EditText;
 public class TextInput extends EditText {
     private final int lines;
     private final Runnable settle = new Runnable() {
-        @Override public void run() { if (getWindowToken() != null) Ink.refresh(TextInput.this, Ink.PARTIAL); }
+        // The whole window: results redrawn while typing were drawn in A2 too.
+        @Override public void run() { if (getWindowToken() != null) Ink.refresh(getRootView(), Ink.PARTIAL); }
     };
     /** false only for the cursor-blink measurement in the gallery (system cursor visible, no static caret). */
     public static boolean hideSystemCursor = true;

@@ -19,7 +19,7 @@ public final class BookPrefs {
     public static ReflowStyle toStyle(Typography t) {
         ReflowStyle s = new ReflowStyle();
         s.font = t.font; s.sizePx = t.sizePx; s.lineSpacing = t.lineSpacing; s.marginPct = t.marginPct;
-        s.justify = t.align == Typography.ALIGN_JUSTIFY; s.publisherStyles = t.publisherStyles;
+        s.justify = t.align == Typography.ALIGN_JUSTIFY; s.publisherStyles = t.publisherStyles; s.weight = t.weight;
         return s;
     }
 

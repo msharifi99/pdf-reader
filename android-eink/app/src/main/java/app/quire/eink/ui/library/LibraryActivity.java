@@ -143,6 +143,12 @@ public class LibraryActivity extends KitActivity implements BookView.Host, BookS
         });
         syncBadge = bar.addAction(R.drawable.ic_refresh, new View.OnClickListener() {
             @Override public void onClick(View v) {
+                SyncEngine.Status s = app.sync.status();
+                if (!SyncEngine.REVOKED.equals(s.state)) {   // revoked can't sync: Settings › Sync explains and re-pairs
+                    if (!SyncEngine.SYNCING.equals(s.state)) app.sync.syncNow();
+                    overlays.toast("Syncing…");
+                    return;
+                }
                 startActivity(new Intent().setClassName(LibraryActivity.this, "app.quire.eink.ui.settings.SettingsActivity").putExtra("section", "sync"));
             }
         });

@@ -7,6 +7,7 @@ package app.quire.eink.engine;
 public final class ReflowStyle {
     public static final int FONT_BOOK = 0, FONT_LITERATA = 1, FONT_ATKINSON = 2, FONT_SYSTEM_SERIF = 3;
     public static final int PUB_KEEP = 0, PUB_FONTS = 1, PUB_ALL = 2;
+    public static final int WEIGHT_REGULAR = 0, WEIGHT_MEDIUM = 1, WEIGHT_BOLD = 2;
 
     public int font = FONT_LITERATA;
     public int sizePx = 28;             // device px at 212 dpi
@@ -14,6 +15,8 @@ public final class ReflowStyle {
     public int marginPct = 7;           // left/right, % of screen width
     public boolean justify = false;
     public int publisherStyles = PUB_KEEP;
+    /** Body text weight. MuPDF only knows normal/bold, so a heavier file stands in as the normal face. */
+    public int weight = WEIGHT_REGULAR;
 
     /** Top/bottom page margin in device px: bottom leaves room for the 40 px status line. */
     public static final int TOP_PX = 40, BOTTOM_PX = 56;
@@ -21,7 +24,7 @@ public final class ReflowStyle {
     public ReflowStyle copy() {
         ReflowStyle s = new ReflowStyle();
         s.font = font; s.sizePx = sizePx; s.lineSpacing = lineSpacing; s.marginPct = marginPct;
-        s.justify = justify; s.publisherStyles = publisherStyles;
+        s.justify = justify; s.publisherStyles = publisherStyles; s.weight = weight;
         return s;
     }
 
@@ -46,12 +49,14 @@ public final class ReflowStyle {
     public String css(String fontDir) {
         StringBuilder b = new StringBuilder(1024);
         if (font == FONT_LITERATA) {
-            face(b, "QLiterata", fontDir, "Literata-Regular.ttf", 400, "normal");
-            face(b, "QLiterata", fontDir, "Literata-Italic.ttf", 400, "italic");
+            String[] body = {"Literata-Regular.ttf", "Literata-SemiBold.ttf", "Literata-Bold.ttf"};
+            face(b, "QLiterata", fontDir, body[weight], 400, "normal");
+            face(b, "QLiterata", fontDir, weight == WEIGHT_BOLD ? "Literata-BoldItalic.ttf" : "Literata-Italic.ttf", 400, "italic");
             face(b, "QLiterata", fontDir, "Literata-Bold.ttf", 700, "normal");
             face(b, "QLiterata", fontDir, "Literata-BoldItalic.ttf", 700, "italic");
         } else if (font == FONT_ATKINSON) {
-            face(b, "QAtkinson", fontDir, "AtkinsonHyperlegibleNext-Regular.ttf", 400, "normal");
+            // No Medium file: Medium is Regular (the sheet disables it for this font).
+            face(b, "QAtkinson", fontDir, weight == WEIGHT_BOLD ? "AtkinsonHyperlegibleNext-Bold.ttf" : "AtkinsonHyperlegibleNext-Regular.ttf", 400, "normal");
             face(b, "QAtkinson", fontDir, "AtkinsonHyperlegibleNext-Italic.ttf", 400, "italic");
             face(b, "QAtkinson", fontDir, "AtkinsonHyperlegibleNext-Bold.ttf", 700, "normal");
         }
@@ -64,6 +69,8 @@ public final class ReflowStyle {
         // "Keep" leaves publisher rules winning; "Fonts" forces family; "All" also forces spacing and alignment.
         b.append("body{margin:0").append(imp).append(";padding:0").append(imp).append(";");   // MuPDF's default body margin is 1em
         if (fam != null) b.append("font-family:").append(fam).append(imp).append(';');
+        // The book's own fonts and system serif have only normal and bold faces.
+        if (weight == WEIGHT_BOLD && font != FONT_LITERATA && font != FONT_ATKINSON) b.append("font-weight:bold").append(imp).append(';');
         b.append("line-height:").append(lineSpacing).append(publisherStyles == PUB_ALL ? " !important" : "").append(';');
         b.append("text-align:").append(justify ? "justify" : "left").append(publisherStyles == PUB_ALL ? " !important" : "").append(';');
         b.append("}\n");

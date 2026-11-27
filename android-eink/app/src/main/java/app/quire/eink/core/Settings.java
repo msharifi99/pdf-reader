@@ -119,11 +119,11 @@ public final class Settings {
         Typography d = Typography.DEFAULT;
         return new Typography(p.getInt("ty_font", d.font), p.getInt("ty_size", d.sizePx),
                 p.getFloat("ty_ls", d.lineSpacing), p.getInt("ty_margin", d.marginPct),
-                p.getInt("ty_align", d.align), p.getInt("ty_pub", d.publisherStyles));
+                p.getInt("ty_align", d.align), p.getInt("ty_pub", d.publisherStyles), p.getInt("ty_weight", d.weight));
     }
     public void setTypography(Typography t) {
         p.edit().putInt("ty_font", t.font).putInt("ty_size", t.sizePx).putFloat("ty_ls", t.lineSpacing)
-                .putInt("ty_margin", t.marginPct).putInt("ty_align", t.align).putInt("ty_pub", t.publisherStyles).apply();
+                .putInt("ty_margin", t.marginPct).putInt("ty_align", t.align).putInt("ty_pub", t.publisherStyles).putInt("ty_weight", t.weight).apply();
     }
 
     /** Effective typography for a book: its override if any, else the global default. Reads the DB (worker thread). */

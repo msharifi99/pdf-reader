@@ -63,11 +63,22 @@ public class CoreTest {
     }
 
     @Test public void typographyRoundTrip() {
-        Typography t = Typography.DEFAULT.withSize(33).withLineSpacing(1.7f).withAlign(Typography.ALIGN_JUSTIFY);
+        Typography t = Typography.DEFAULT.withSize(33).withLineSpacing(1.7f).withAlign(Typography.ALIGN_JUSTIFY).withWeight(Typography.WEIGHT_MEDIUM);
         assertEquals(t, Typography.fromJson(t.toJson(), Typography.DEFAULT));
+        assertNotEquals(t, t.withWeight(Typography.WEIGHT_BOLD));
+        assertEquals(Typography.WEIGHT_REGULAR, Typography.fromJson("{\"font\":1}", Typography.DEFAULT).weight);   // old saved JSON
         assertEquals(Typography.DEFAULT, Typography.fromJson(null, Typography.DEFAULT));
         assertEquals(Typography.DEFAULT.hashCode(), Typography.fromJson("garbage", Typography.DEFAULT).hashCode());
         assertNotEquals(t, Typography.DEFAULT);
+    }
+
+    @Test public void weightPicksTheBodyFace() {
+        app.quire.eink.engine.ReflowStyle s = new app.quire.eink.engine.ReflowStyle();
+        s.weight = app.quire.eink.engine.ReflowStyle.WEIGHT_MEDIUM;
+        assertTrue(s.css("/f/").contains("/f/Literata-SemiBold.ttf\");}"));
+        assertFalse(s.css("/f/").contains("Literata-Regular.ttf"));
+        s.font = app.quire.eink.engine.ReflowStyle.FONT_BOOK; s.weight = app.quire.eink.engine.ReflowStyle.WEIGHT_BOLD;
+        assertTrue(s.css("/f/").contains("font-weight:bold"));
     }
 
     @Test public void timeLeft() {

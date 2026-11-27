@@ -32,13 +32,13 @@ public final class TypographySheet {
     private boolean bookOnly;
     private final FontTiles tiles;
     private final SizeStepper size;
-    private final Segmented spacing, margins, align, pub;
+    private final Segmented weight, spacing, margins, align, pub;
 
     public TypographySheet(final Context c, Typography start, boolean bookOnly, Callback cb) {
         this.t = start; this.bookOnly = bookOnly; this.cb = cb;
         sheet = new BottomSheet(c, "Typography");
-        sheet.setMaxHeight(632);
-        AbsLayout p = new AbsLayout(c, 558);
+        sheet.setMaxHeight(712);
+        AbsLayout p = new AbsLayout(c, 638);
 
         tiles = new FontTiles(c);
         tiles.selected = t.font;
@@ -53,29 +53,35 @@ public final class TypographySheet {
         };
         row(p, "Size", size, 141);
 
+        weight = Segmented.text(c, "Regular", "Medium", "Bold");
+        weight.setOnSelect(new Segmented.OnSelect() {
+            @Override public void onSelect(int i) { change(t.withWeight(i)); }
+        });
+        row(p, "Weight", weight, 221);
+
         spacing = Segmented.glyphs(c, lines(4, 7), lines(3, 11), lines(3, 15), lines(2, 22));
         spacing.setOnSelect(new Segmented.OnSelect() {
             @Override public void onSelect(int i) { change(t.withLineSpacing(Typography.LINE_SPACINGS[i])); }
         });
-        row(p, "Line spacing", spacing, 221);
+        row(p, "Line spacing", spacing, 301);
 
         margins = Segmented.glyphs(c, page(22), page(18), page(14), page(10));
         margins.setOnSelect(new Segmented.OnSelect() {
             @Override public void onSelect(int i) { change(t.withMargin(Typography.MARGINS[i])); }
         });
-        row(p, "Margins", margins, 301);
+        row(p, "Margins", margins, 381);
 
         align = new Segmented(c, new AlignCell(c, "Left", false), new AlignCell(c, "Justified", true));
         align.setOnSelect(new Segmented.OnSelect() {
             @Override public void onSelect(int i) { change(t.withAlign(i)); }
         });
-        row(p, "Alignment", align, 381);
+        row(p, "Alignment", align, 461);
 
         pub = Segmented.text(c, "Keep", "Fonts", "All");
         pub.setOnSelect(new Segmented.OnSelect() {
             @Override public void onSelect(int i) { change(t.withPublisherStyles(i)); }
         });
-        row(p, "Publisher styles", pub, 461);
+        row(p, "Publisher styles", pub, 541);
 
         sheet.setContent(p);
         sheet.addAction(R.drawable.ic_refresh, new View.OnClickListener() {
@@ -110,6 +116,9 @@ public final class TypographySheet {
         size.canPlus = indexOf(Typography.SIZES, t.sizePx) < Typography.SIZES.length - 1;
         size.setCellEnabled(0, size.canMinus);
         size.setCellEnabled(2, size.canPlus);
+        boolean medium = t.font == Typography.FONT_LITERATA;   // only Literata ships a face between Regular and Bold
+        weight.setCellEnabled(1, medium);
+        weight.setSelectedIndex(t.weight == Typography.WEIGHT_MEDIUM && !medium ? Typography.WEIGHT_REGULAR : t.weight);
         spacing.setSelectedIndex(nearest(Typography.LINE_SPACINGS, t.lineSpacing));
         margins.setSelectedIndex(nearestInt(Typography.MARGINS, t.marginPct));
         align.setSelectedIndex(t.align);
