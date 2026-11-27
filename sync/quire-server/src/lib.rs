@@ -1,4 +1,4 @@
-//! Quire Server: the Synced Library hub (docs/sync/PRD.md). HTTP API v1, content-addressed file store,
+//! Quire Server: the Remote Library hub (docs/sync/PRD.md). HTTP API v1, content-addressed file store,
 //! pairing and Device tokens, and a minimal web UI.
 
 pub mod api;
@@ -33,7 +33,7 @@ pub struct AppState {
     db: Mutex<Connection>,
     pub(crate) sessions: Mutex<HashMap<String, u64>>,
     pub(crate) attempts: Mutex<HashMap<String, Vec<u64>>>,
-    /// User ids whose Synced Library just changed; `GET /api/v1/events` turns these into `changed` pings.
+    /// User ids whose Remote Library just changed; `GET /api/v1/events` turns these into `changed` pings.
     pub(crate) events: tokio::sync::broadcast::Sender<String>,
 }
 

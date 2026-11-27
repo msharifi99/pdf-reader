@@ -98,7 +98,7 @@ export const commands = {
 	syncUnpair: (options?: InvokeOptions) => __TAURI_INVOKE<SyncStatus>("sync_unpair", undefined, options),
 	/**  Sync soon (window focus, the Sync now button). */
 	syncNow: (options?: InvokeOptions) => __TAURI_INVOKE<null>("sync_now", undefined, options),
-	/**  Add to Library: upload a Local Book to the Synced Library. */
+	/**  Add to Library: upload a Local Book to the Remote Library. */
 	addToLibrary: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("add_to_library", { id }, options),
 	/**  Remove from Library (to the server's Trash, on every Device), or `restore` it from there. */
 	removeFromLibrary: (id: string, restore: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_from_library", { id, restore }, options),
@@ -210,10 +210,10 @@ export type Book = {
 	progress: number | null,
 	/**  Collection ids. */
 	collections: string[],
-	/**  In the Synced Library (and not in its Trash). */
+	/**  In the Remote Library (and not in its Trash). */
 	synced: boolean,
 	/**
-	 *  "local" (a Local Book), "none" (in the Synced Library, not on this Device), "removed" (its Download was
+	 *  "local" (a Local Book), "none" (in the Remote Library, not on this Device), "removed" (its Download was
 	 *  removed or evicted), "queued", "downloading" or "downloaded".
 	 */
 	downloadState: string,

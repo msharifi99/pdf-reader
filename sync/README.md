@@ -1,6 +1,6 @@
 # Quire Sync (server side)
 
-The Synced Library hub from [docs/sync/PRD.md](../docs/sync/PRD.md). A Cargo workspace:
+The Remote Library hub from [docs/sync/PRD.md](../docs/sync/PRD.md). A Cargo workspace:
 
 - `quire-sync-core`: protocol types, hybrid logical clock, per-field last-writer-wins merge (with the D14/D15 server rules), Portable Position types. No I/O. `src/schema.rs` is the one place a synced field is declared.
 - `quire-server`: axum + rusqlite + tokio. Pairing and Device tokens, `POST /api/v1/sync`, chunked uploads with SHA-256 dedupe, Range downloads, covers, `/healthz`, hourly Trash purge, and a minimal web UI (sign in, pair, rename, revoke).

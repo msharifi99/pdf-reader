@@ -1,7 +1,7 @@
 # Quire Sync: one library across all my devices
 
 > Status: `ready-for-agent`. Planned 2026-11-27 in a grilling session. Decisions are final unless noted.
-> Vocabulary: the sync terms (Quire Server, Device, Synced Library, Synced Book, Local Book, Download, Kept, Pairing, Portable Position) are defined in the glossary in [SPEC.md](../../SPEC.md#glossary).
+> Vocabulary: the sync terms (Quire Server, Device, Remote Library, Synced Book, Local Book, Download, Kept, Pairing, Portable Position) are defined in the glossary in [SPEC.md](../../SPEC.md#glossary).
 > Lasting decisions: [ADR 0001](../adr/0001-own-sync-server-as-hub.md) (hub server), [ADR 0002](../adr/0002-sha256-file-identity-for-synced-books.md) (book identity), [ADR 0003](../adr/0003-per-field-last-writer-wins-with-hlc.md) (conflicts).
 
 ## Problem Statement
@@ -12,12 +12,12 @@ I want one library that lives on my home lab and shows up on every Device. Any D
 
 ## Solution
 
-A self-hosted **Quire Server** runs as a Docker stack on the home lab and holds the **Synced Library**: book files, covers, metadata, Progress, Annotations, collections and reading sessions. Every Device:
+A self-hosted **Quire Server** runs as a Docker stack on the home lab and holds the **Remote Library**: book files, covers, metadata, Progress, Annotations, collections and reading sessions. Every Device:
 
-- **Lists the whole Synced Library** (metadata and covers are small), with a badge on books that aren't downloaded.
+- **Lists the whole Remote Library** (metadata and covers are small), with a badge on books that aren't downloaded.
 - **Keeps Downloads offline.** The Device downloads on demand, by rule (a collection marked "Keep offline", or "books I'm reading on another Device"), or by hand (Keep on this Device). It evicts unkept Downloads when it runs short of space.
 - **Never needs the network to read or annotate.** Changes go into a local outbox and sync when the server is reachable.
-- **Keeps its Local Books.** Its existing local library goes on working untouched. A Local Book joins the Synced Library only when I add it, one at a time or through a watched folder I mark "Send to Library".
+- **Keeps its Local Books.** Its existing local library goes on working untouched. A Local Book joins the Remote Library only when I add it, one at a time or through a watched folder I mark "Send to Library".
 - **Resolves conflicts per field: the latest change wins.** It uses a hybrid logical clock, so a wrong device clock can't make an old change win. Deletes stick. Progress follows the most recent reading, and a jump caused by sync can be undone with one tap.
 
 The server also serves a **web UI** for managing the library and Devices (pairing, revoking, upload, trash, metadata). Devices reach the server from anywhere at `quire.homelab.rebbin.dev` (public, through the Cloudflare tunnel). On the LAN they try `quire.homelab-internal.rebbin.dev` first.
@@ -32,7 +32,7 @@ The server also serves a **web UI** for managing the library and Devices (pairin
 5. As a reader, when I first pair a Device that already has books, it matches them to Synced Books in the background (by whole-file hash) and merges their progress and annotations. Nothing is uploaded unless I ask.
 
 ### Growing the library
-6. As a reader, I can add any Local Book to the Synced Library from its context menu or sheet ("Add to Library"). Its progress, annotations, collections and edited metadata come with it.
+6. As a reader, I can add any Local Book to the Remote Library from its context menu or sheet ("Add to Library"). Its progress, annotations, collections and edited metadata come with it.
 7. As a reader, I can mark a desktop watched folder or e-ink scan folder "Send to Library", so new files in it are uploaded on their own.
 8. As a reader, I can drag files onto the web UI to add them.
 9. As a reader, adding a file the server already has never uploads it twice. It just links to the existing Synced Book.
@@ -46,7 +46,7 @@ The server also serves a **web UI** for managing the library and Devices (pairin
 15. As a reader, I can mark a collection "Keep offline on this Device". Its books download, and books added to it later download too.
 16. As a reader, a book I start reading on one Device is downloaded on my other Devices when they next sync (a per-Device setting, on by default), so I can pick it up on the e-reader.
 17. As a reader, I can set a storage limit per Device. When it's reached, the least recently opened unkept Downloads are evicted. Annotations and progress are never lost by evicting a file.
-18. As a reader, I can choose "Remove download" to free space without removing the book from the Synced Library.
+18. As a reader, I can choose "Remove download" to free space without removing the book from the Remote Library.
 19. As a reader on the desktop, I can choose "Download everything" so the PC holds a full copy (on by default on the desktop, off on the e-reader).
 
 ### Reading across Devices
@@ -63,7 +63,7 @@ The server also serves a **web UI** for managing the library and Devices (pairin
 28. As a reader, "Remove from Library" moves a Synced Book to the server's Trash on every Device. I can restore it from any Device or the web UI for 30 days, after which it's purged.
 29. As a reader, when a Synced Book is removed, Downloads that Quire stored in its own folder are deleted. A file that lives in one of my own folders (for example a desktop watched folder) is never deleted. The book simply becomes a Local Book there again.
 30. As a reader, if a Device was offline while a book was removed, the annotations it made in the meantime still reach the server (on the trashed book), and the Device offers "Restore to Library" or "Keep as Local Book".
-31. As a reader, each Device's own "Remove from library" (hiding a Local Book) stays a local action and never touches the Synced Library.
+31. As a reader, each Device's own "Remove from library" (hiding a Local Book) stays a local action and never touches the Remote Library.
 
 ### Staying informed
 32. As a reader, I can see sync status at a glance (synced, syncing, offline, error) on the desktop title bar and in the e-ink library header, without extra e-ink refreshes.

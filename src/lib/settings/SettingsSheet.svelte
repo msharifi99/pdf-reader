@@ -29,7 +29,7 @@
     { id: 'typography', label: 'Typography', icon: 'text-size', description: 'The text settings every ebook starts with.' },
     { id: 'keyboard', label: 'Keyboard', icon: 'keyboard', description: 'Every command, and the keys that run it.' },
     { id: 'library', label: 'Library', icon: 'library', description: 'Where Quire finds your books.' },
-    { id: 'sync', label: 'Sync', icon: 'sync', description: 'Your Synced Library, on every Device.' },
+    { id: 'sync', label: 'Sync', icon: 'sync', description: 'Your Remote Library, on every Device.' },
     { id: 'data', label: 'Data', icon: 'collection', description: 'Backups and where your data lives.' },
     { id: 'about', label: 'About', icon: 'info', description: '' },
   ];

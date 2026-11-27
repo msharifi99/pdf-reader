@@ -257,7 +257,7 @@ impl Engine {
 
     // ---- library actions --------------------------------------------------------------------------
 
-    /// Add a Local Book to the Synced Library (uploads in the background; progress, annotations and collections
+    /// Add a Local Book to the Remote Library (uploads in the background; progress, annotations and collections
     /// come along once the server has the file).
     pub fn add_to_library(&self, book_id: &str) -> Res<()> {
         if self.state("device_id").is_none() {
@@ -265,7 +265,7 @@ impl Engine {
         }
         let book = self.db.get_book(book_id)?;
         if book.format == Format::Image {
-            return Err(Error::new(ErrorCode::Unsupported, "Folders of images can't be added to the Synced Library yet."));
+            return Err(Error::new(ErrorCode::Unsupported, "Folders of images can't be added to the Remote Library yet."));
         }
         if !book.available {
             return Err(Error::not_found("this book's file"));
@@ -284,7 +284,7 @@ impl Engine {
         let files_dir = self.files_dir.clone();
         self.db.tx(|t| {
             if local::book_sync_id(t, book_id)?.is_none() {
-                return Err(Error::invalid("That book isn't in the Synced Library."));
+                return Err(Error::invalid("That book isn't in the Remote Library."));
             }
             local::record_book_fields(t, book_id, &[("deleted", json!(!restore))])?;
             local::set_trashed(t, book_id, !restore, &files_dir)?;
@@ -308,7 +308,7 @@ impl Engine {
         Ok(())
     }
 
-    /// Free the space of a Download; the book stays in the Synced Library (and is no longer kept).
+    /// Free the space of a Download; the book stays in the Remote Library (and is no longer kept).
     pub fn remove_download(&self, book_id: &str) -> Res<()> {
         let files_dir = self.files_dir.clone();
         self.db.tx(|t| {

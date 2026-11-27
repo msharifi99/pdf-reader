@@ -145,15 +145,15 @@
     if (!paired()) return [];
     if (!b.synced) {
       if (b.format === 'image') return [];
-      return [{ id: 'sync-add', label: b.uploadState === 'queued' ? 'Adding to Synced Library…' : 'Add to Synced Library', icon: 'cloud', disabled: b.uploadState === 'queued', onselect: run('library.addToSynced') }, { type: 'separator' }];
+      return [{ id: 'sync-add', label: b.uploadState === 'queued' ? 'Adding to Remote Library…' : 'Add to Remote Library', icon: 'cloud', disabled: b.uploadState === 'queued', onselect: run('library.addToRemote') }, { type: 'separator' }];
     }
     return [
-      { type: 'label', label: 'Synced Library' },
+      { type: 'label', label: 'Remote Library' },
       b.available
         ? { id: 'sync-keep', label: 'Keep on this Device', checked: b.kept, onselect: run('library.keepOnDevice') }
         : { id: 'sync-dl', label: 'Download to this Device', icon: 'download', onselect: run('library.download') },
       ...(b.available && !b.kept && b.downloadState === 'downloaded' ? [{ id: 'sync-rmdl', label: 'Remove download', icon: 'cloud' as const, onselect: run('library.removeDownload') }] : []),
-      { id: 'sync-remove', label: 'Remove from Synced Library', icon: 'trash', danger: true, onselect: run('library.removeFromSynced') },
+      { id: 'sync-remove', label: 'Remove from Remote Library', icon: 'trash', danger: true, onselect: run('library.removeFromRemote') },
       { type: 'separator' },
     ];
   }

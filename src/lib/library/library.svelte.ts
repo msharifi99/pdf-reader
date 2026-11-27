@@ -100,7 +100,7 @@ export const startCoverPassNow = (): void => startCoverPass(coverSaved);
 /** Open a library book here, or in its own window with `newWindow`. Never throws. */
 export async function openLibraryBook(book: Book, opts: { locator?: Locator; newWindow?: boolean } = {}): Promise<boolean> {
   if (book.synced && !book.available) {
-    // In the Synced Library but not on this Device: download it, then open it.
+    // In the Remote Library but not on this Device: download it, then open it.
     const got = await ensureDownloaded(book);
     if (!got) return false;
     book = got;
@@ -302,21 +302,21 @@ export function installLibrary(): void {
     defineCommand('library.newCollection', (args) => {
       lib.collectionDialog = { bookId: (args as { bookId?: string } | undefined)?.bookId };
     }),
-    defineCommand('library.addToSynced', withBook(async (b) => {
+    defineCommand('library.addToRemote', withBook(async (b) => {
       try {
         await core.addToLibrary(b.id);
-        toast(`Adding “${b.title}” to your Synced Library`);
+        toast(`Adding “${b.title}” to your Remote Library`);
       } catch (err) {
-        reportError(err, 'Couldn’t add that book to your Synced Library.');
+        reportError(err, 'Couldn’t add that book to your Remote Library.');
       }
       await reload();
     }), inLibrary),
-    defineCommand('library.removeFromSynced', withBook(async (b) => {
+    defineCommand('library.removeFromRemote', withBook(async (b) => {
       try {
         await core.removeFromLibrary(b.id, false);
-        toast(`Removed “${b.title}” from your Synced Library`, { duration: 6500, action: { label: 'Undo', run: () => void core.removeFromLibrary(b.id, true).then(reload) } });
+        toast(`Removed “${b.title}” from your Remote Library`, { duration: 6500, action: { label: 'Undo', run: () => void core.removeFromLibrary(b.id, true).then(reload) } });
       } catch (err) {
-        reportError(err, 'Couldn’t remove that book from your Synced Library.');
+        reportError(err, 'Couldn’t remove that book from your Remote Library.');
       }
       await reload();
     }), inLibrary),

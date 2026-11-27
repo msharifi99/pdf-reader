@@ -249,7 +249,7 @@ pub fn record_session(c: &Connection, session_id: i32) -> Res<()> {
     )
 }
 
-/// Everything a book carries, recorded when it joins the Synced Library (Add to Library, or matched at pairing):
+/// Everything a book carries, recorded when it joins the Remote Library (Add to Library, or matched at pairing):
 /// its edited metadata and status, progress, annotations, collection memberships and reading sessions.
 pub fn record_book_snapshot(c: &Connection, book_id: &str) -> Res<()> {
     let Some(sid) = book_sync_id(c, book_id)? else { return Ok(()) };

@@ -319,7 +319,7 @@ pub async fn sync_now(core: C<'_>) -> Res<()> {
     Ok(())
 }
 
-/// Add to Library: upload a Local Book to the Synced Library.
+/// Add to Library: upload a Local Book to the Remote Library.
 #[tauri::command]
 #[specta::specta]
 pub async fn add_to_library(core: C<'_>, id: String) -> Res<()> {

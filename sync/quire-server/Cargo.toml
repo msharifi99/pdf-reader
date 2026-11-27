@@ -1,6 +1,6 @@
 [package]
 name = "quire-server"
-description = "Quire Server: the self-hosted Synced Library hub (HTTP API, file store, pairing, web UI)."
+description = "Quire Server: the self-hosted Remote Library hub (HTTP API, file store, pairing, web UI)."
 edition.workspace = true
 version.workspace = true
 license.workspace = true

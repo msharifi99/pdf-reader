@@ -65,7 +65,7 @@ pub async fn sync(State(s): State<Shared>, dev: DeviceAuth, Json(req): Json<Sync
     Ok(Json(res))
 }
 
-/// `GET /api/v1/events`: a `changed` event whenever this user's Synced Library changes (the Device then syncs),
+/// `GET /api/v1/events`: a `changed` event whenever this user's Remote Library changes (the Device then syncs),
 /// plus a comment every 30 s so proxies keep the stream open. One ping may stand for many changes.
 pub async fn events(State(s): State<Shared>, dev: DeviceAuth) -> axum::response::sse::Sse<impl futures_util::Stream<Item = Result<axum::response::sse::Event, std::convert::Infallible>>> {
     use axum::response::sse::{Event, KeepAlive, Sse};

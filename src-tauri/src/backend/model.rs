@@ -108,9 +108,9 @@ pub struct Book {
     pub progress: Option<f64>,
     /// Collection ids.
     pub collections: Vec<String>,
-    /// In the Synced Library (and not in its Trash).
+    /// In the Remote Library (and not in its Trash).
     pub synced: bool,
-    /// "local" (a Local Book), "none" (in the Synced Library, not on this Device), "removed" (its Download was
+    /// "local" (a Local Book), "none" (in the Remote Library, not on this Device), "removed" (its Download was
     /// removed or evicted), "queued", "downloading" or "downloaded".
     pub download_state: String,
     /// "Keep on this Device": always downloaded, never evicted.

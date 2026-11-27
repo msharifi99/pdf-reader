@@ -15,11 +15,11 @@
 - **Theme**: a named colour scheme (Dark, Solarized Light and others).
 - **Typography Profile**: the text settings applied to reflowable Books, either global or overridden per Book.
 - **Page Tint**: how a fixed-layout page (a PDF or comic page) is recoloured to match the Theme.
-- **Quire Server**: the one self-hosted server (on the home lab) that holds the Synced Library. Devices only talk to it, never to each other.
+- **Quire Server**: the one self-hosted server (on the home lab) that holds the Remote Library. Devices only talk to it, never to each other.
 - **Device**: one paired install of Quire (the desktop app on a PC, the e-ink app, later a phone). Each Device has its own name and its own revocable access.
-- **Synced Library**: the set of Books held on the Quire Server and visible on every Device.
-- **Synced Book**: a Book in the Synced Library. Its file, metadata, Progress and Annotations are shared by all Devices.
-- **Local Book**: a Book that exists only on one Device (from its watched or scanned folders) and was never added to the Synced Library.
+- **Remote Library**: the set of Books held on the Quire Server and visible on every Device.
+- **Synced Book**: a Book in the Remote Library. Its file, metadata, Progress and Annotations are shared by all Devices.
+- **Local Book**: a Book that exists only on one Device (from its watched or scanned folders) and was never added to the Remote Library.
 - **Download**: a Synced Book's file stored on a Device so it opens offline. A Synced Book can be listed on a Device without being downloaded.
 - **Kept**: a Download the Device must not evict to free space. A Book can be Kept on its own or through a collection marked "Keep offline".
 - **Pairing**: linking a Device to the Quire Server with a one-time code.

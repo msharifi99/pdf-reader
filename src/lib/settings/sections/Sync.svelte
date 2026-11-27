@@ -104,7 +104,7 @@
   </SettingGroup>
 
   <SettingGroup title="Downloads">
-    <SettingRow label="Download every book" description="Keep a copy of every book in the Synced Library on this computer, so they open offline." keywords="download offline">
+    <SettingRow label="Download every book" description="Keep a copy of every book in the Remote Library on this computer, so they open offline." keywords="download offline">
       <Switch label="Download every book" hideLabel bind:checked={downloadEverything} onchange={(v) => set('sync.downloadEverything', v)} />
     </SettingRow>
     <SettingRow label="Books I’m reading on another Device" description="Download a book as soon as you read it somewhere else." keywords="download reading elsewhere">
