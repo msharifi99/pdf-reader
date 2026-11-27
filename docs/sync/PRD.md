@@ -40,8 +40,9 @@ The server also serves a **web UI** for managing the library and Devices (pairin
 11. As a reader, a book added on any Device shows up in every other Device's library on its next sync, with its cover.
 
 ### Offline copies
-12. As a reader, my library on each Device has an "On this Device" filter and an "All" view. Books that aren't downloaded show a cloud badge and their size.
+12. As a reader, my library on each Device has an "On this Device" filter and an "All" view, and "All" is the default, so I can browse everything in the Remote Library whether or not it's downloaded. Books that aren't downloaded show a cloud badge and their size, with their cover, metadata, progress and annotations visible and searchable.
 13. As a reader, opening a book that isn't downloaded downloads it with a cancelable progress bar. If I'm offline, the Device says so plainly instead.
+13a. As a reader, I can choose "Download" on a book that isn't downloaded (from its context menu or sheet) to fetch it in the background without opening it, and I can select several books and download them at once.
 14. As a reader, I can choose "Keep on this Device" for a book so it's never evicted.
 15. As a reader, I can mark a collection "Keep offline on this Device". Its books download, and books added to it later download too.
 16. As a reader, a book I start reading on one Device is downloaded on my other Devices when they next sync (a per-Device setting, on by default), so I can pick it up on the e-reader.
