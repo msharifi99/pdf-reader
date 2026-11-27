@@ -1,0 +1,133 @@
+{
+ "description": "The same note is edited offline on two Devices. The later edit (by HLC) wins even though it reached the server first; the earlier text goes to the conflict log.",
+ "server_time": 1764240600000,
+ "start": [
+  {
+   "entity": "book",
+   "id": "b1",
+   "fields": {
+    "sha256": {
+     "value": "1111111111111111111111111111111111111111111111111111111111111111",
+     "hlc": "0001764240000000-0000-server"
+    },
+    "title": {
+     "value": "Emma",
+     "hlc": "0001764240000000-0000-server"
+    }
+   }
+  },
+  {
+   "entity": "annotation",
+   "id": "a1",
+   "fields": {
+    "book_id": {
+     "value": "b1",
+     "hlc": "0001764240000000-0000-eink"
+    },
+    "kind": {
+     "value": "highlight",
+     "hlc": "0001764240000000-0000-eink"
+    },
+    "color": {
+     "value": "yellow",
+     "hlc": "0001764240000000-0000-eink"
+    },
+    "anchor": {
+     "value": {
+      "quote": {
+       "exact": "It is a truth",
+       "prefix": "",
+       "suffix": " universally"
+      },
+      "start": {
+       "fraction": 0.2,
+       "reflow": {
+        "spine": 1,
+        "quote": "It is a truth"
+       }
+      }
+     },
+     "hlc": "0001764240000000-0000-eink"
+    },
+    "deleted": {
+     "value": false,
+     "hlc": "0001764240000000-0000-eink"
+    },
+    "note": {
+     "value": "orig",
+     "hlc": "0001764240000000-0000-eink"
+    }
+   }
+  }
+ ],
+ "ops": [
+  {
+   "device": "eink",
+   "op": {
+    "op_id": "e1",
+    "entity": "annotation",
+    "id": "a1",
+    "fields": {
+     "note": {
+      "value": "e-ink text",
+      "hlc": "0001764240120000-0000-eink"
+     }
+    }
+   }
+  },
+  {
+   "device": "pc",
+   "op": {
+    "op_id": "p1",
+    "entity": "annotation",
+    "id": "a1",
+    "fields": {
+     "note": {
+      "value": "PC text",
+      "hlc": "0001764240060000-0000-pc"
+     }
+    }
+   }
+  }
+ ],
+ "expect": {
+  "book": {
+   "b1": {
+    "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "title": "Emma"
+   }
+  },
+  "annotation": {
+   "a1": {
+    "book_id": "b1",
+    "kind": "highlight",
+    "color": "yellow",
+    "anchor": {
+     "quote": {
+      "exact": "It is a truth",
+      "prefix": "",
+      "suffix": " universally"
+     },
+     "start": {
+      "fraction": 0.2,
+      "reflow": {
+       "spine": 1,
+       "quote": "It is a truth"
+      }
+     }
+    },
+    "deleted": false,
+    "note": "e-ink text"
+   }
+  }
+ },
+ "expect_conflicts": [
+  {
+   "entity": "annotation",
+   "id": "a1",
+   "field": "note",
+   "loser": "PC text",
+   "winner": "e-ink text"
+  }
+ ]
+}

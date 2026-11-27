@@ -1,0 +1,112 @@
+{
+ "description": "The e-reader's wall clock is three days slow. Before it has seen the PC's edit its stamp loses; after observing the PC's HLC its next edit wins anyway (same wall time, counter+1). An op stamped more than 10 minutes ahead of the server is rejected as clock_ahead.",
+ "server_time": 1764240600000,
+ "start": [
+  {
+   "entity": "book",
+   "id": "b1",
+   "fields": {
+    "sha256": {
+     "value": "1111111111111111111111111111111111111111111111111111111111111111",
+     "hlc": "0001764240000000-0000-server"
+    },
+    "title": {
+     "value": "Emma",
+     "hlc": "0001764240000000-0000-server"
+    }
+   }
+  }
+ ],
+ "ops": [
+  {
+   "device": "pc",
+   "op": {
+    "op_id": "p1",
+    "entity": "book",
+    "id": "b1",
+    "fields": {
+     "title": {
+      "value": "A",
+      "hlc": "0001764240060000-0000-pc"
+     }
+    }
+   }
+  },
+  {
+   "device": "eink",
+   "op": {
+    "op_id": "e1",
+    "entity": "book",
+    "id": "b1",
+    "fields": {
+     "title": {
+      "value": "C",
+      "hlc": "0001763980860000-0000-eink"
+     }
+    }
+   }
+  },
+  {
+   "device": "eink",
+   "op": {
+    "op_id": "e2",
+    "entity": "book",
+    "id": "b1",
+    "fields": {
+     "title": {
+      "value": "B",
+      "hlc": "0001764240060000-0001-eink"
+     }
+    }
+   }
+  },
+  {
+   "device": "pc",
+   "op": {
+    "op_id": "p2",
+    "entity": "book",
+    "id": "b1",
+    "fields": {
+     "title": {
+      "value": "Z",
+      "hlc": "0001764244200000-0000-pc"
+     }
+    }
+   }
+  }
+ ],
+ "expect": {
+  "book": {
+   "b1": {
+    "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "title": "B"
+   }
+  }
+ },
+ "expect_rejected": {
+  "p2": "clock_ahead"
+ },
+ "expect_conflicts": [
+  {
+   "entity": "book",
+   "id": "b1",
+   "field": "title",
+   "loser": "Emma",
+   "winner": "A"
+  },
+  {
+   "entity": "book",
+   "id": "b1",
+   "field": "title",
+   "loser": "C",
+   "winner": "A"
+  },
+  {
+   "entity": "book",
+   "id": "b1",
+   "field": "title",
+   "loser": "A",
+   "winner": "B"
+  }
+ ]
+}

@@ -1,0 +1,34 @@
+== epub2.epub foliate 2 mupdf 2 PARITY
+   0 F  2044     'Chapter 3: Down the Rabbit-Hole Alic'   | M  2032 'Chapter 3: Down the Rabbit-Hole Alic'
+   1 F   897     'Chapter 4: Letter to Mrs. Saville Yo'   | M   897 'Chapter 4: Letter to Mrs. Saville Yo'
+== epub3.epub foliate 6 mupdf 6 PARITY
+   0 F     0     ''                                       | M     0 ''
+   1 F  4214     'Chapter 1: A Truth Universally Ackno'   | M  4214 'Chapter 1: A Truth Universally Ackno'
+   2 F  2244     'Chapter 2: Loomings Call me Ishmael.'   | M  2252 'Chapter 2: Loomings Call me Ishmael.'
+   3 F  2044     'Chapter 3: Down the Rabbit-Hole Alic'   | M  2032 'Chapter 3: Down the Rabbit-Hole Alic'
+   4 F   897     'Chapter 4: Letter to Mrs. Saville Yo'   | M   897 'Chapter 4: Letter to Mrs. Saville Yo'
+   5 F   135 no  'Notes ↩ In Austen’s day, “nerves” wa'   | M   135 'Notes ↩ In Austen’s day, “nerves” wa'
+== publisher-styles.epub foliate 6 mupdf 6 PARITY
+   0 F     0     ''                                       | M     0 ''
+   1 F  4214     'Chapter 1: A Truth Universally Ackno'   | M  4216 'Chapter 1: A Truth Universally Ackno'
+   2 F  2244     'Chapter 2: Loomings Call me Ishmael.'   | M  2248 'Chapter 2: Loomings Call me Ishmael.'
+   3 F  2044     'Chapter 3: Down the Rabbit-Hole Alic'   | M  2033 'Chapter 3: Down the Rabbit-Hole Alic'
+   4 F   897     'Chapter 4: Letter to Mrs. Saville Yo'   | M   897 'Chapter 4: Letter to Mrs. Saville Yo'
+   5 F   135 no  'Notes ↩ In Austen’s day, “nerves” wa'   | M   135 'Notes ↩ In Austen’s day, “nerves” wa'
+== mobi.mobi foliate 4 mupdf 1 MISMATCH
+   0 F   103     'ContentsChapter 4: Letter to Mrs. Sa'   | M  7353 'Contents Chapter 4: Letter to Mrs. S'
+   1 F   894     'Chapter 4: Letter to Mrs. SavilleYou'   | M     - ''
+   2 F  4136     'Chapter 1: A Truth Universally Ackno'   | M     - ''
+   3 F  2174     'Chapter 2: LoomingsCall me Ishmael. '   | M     - ''
+== azw3.azw3 foliate 3 mupdf 1 MISMATCH
+   0 F  2174     'Chapter 2: LoomingsCall me Ishmael. '   | M     0 ''
+   1 F  1355     'Chapter 3: Down the Rabbit-HoleAlice'   | M     - ''
+   2 F   894     'Chapter 4: Letter to Mrs. SavilleYou'   | M     - ''
+== fb2.fb2 foliate 3 mupdf 1 MISMATCH
+   0 F  1466     'Chapter 3: Down the Rabbit-Hole Alic'   | M  2980 'Chapter 3: Down the Rabbit- Hole Ali'
+   1 F   897     'Chapter 4: Letter to Mrs. Saville Yo'   | M     - ''
+   2 F    57 no  'Notes1The note body: a rabbit-hole i'   | M     - ''
+== fb2.fbz foliate 3 mupdf 1 MISMATCH
+   0 F  1466     'Chapter 3: Down the Rabbit-Hole Alic'   | M  2980 'Chapter 3: Down the Rabbit- Hole Ali'
+   1 F   897     'Chapter 4: Letter to Mrs. Saville Yo'   | M     - ''
+   2 F    57 no  'Notes1The note body: a rabbit-hole i'   | M     - ''

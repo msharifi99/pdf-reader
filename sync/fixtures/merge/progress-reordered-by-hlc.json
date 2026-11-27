@@ -1,0 +1,121 @@
+{
+ "description": "Progress follows the most recent reading (HLC of the page turn), not the order Devices came online. Progress overwrites are not logged as conflicts.",
+ "server_time": 1764240600000,
+ "start": [
+  {
+   "entity": "book",
+   "id": "b1",
+   "fields": {
+    "sha256": {
+     "value": "1111111111111111111111111111111111111111111111111111111111111111",
+     "hlc": "0001764240000000-0000-server"
+    },
+    "title": {
+     "value": "Emma",
+     "hlc": "0001764240000000-0000-server"
+    }
+   }
+  }
+ ],
+ "ops": [
+  {
+   "device": "pc",
+   "op": {
+    "op_id": "p1",
+    "entity": "progress",
+    "id": "b1",
+    "fields": {
+     "position": {
+      "value": {
+       "fraction": 0.5,
+       "reflow": {
+        "spine": 3,
+        "quote": "Chapter text"
+       },
+       "native": {
+        "engine": "foliate",
+        "value": "x"
+       },
+       "device_id": "pc"
+      },
+      "hlc": "0001764240180000-0000-pc"
+     }
+    }
+   }
+  },
+  {
+   "device": "eink",
+   "op": {
+    "op_id": "e1",
+    "entity": "progress",
+    "id": "b1",
+    "fields": {
+     "position": {
+      "value": {
+       "fraction": 0.7,
+       "reflow": {
+        "spine": 3,
+        "quote": "Chapter text"
+       },
+       "native": {
+        "engine": "mupdf",
+        "value": "x"
+       },
+       "device_id": "eink"
+      },
+      "hlc": "0001764240120000-0000-eink"
+     }
+    }
+   }
+  },
+  {
+   "device": "eink",
+   "op": {
+    "op_id": "e2",
+    "entity": "progress",
+    "id": "b1",
+    "fields": {
+     "position": {
+      "value": {
+       "fraction": 0.6,
+       "reflow": {
+        "spine": 3,
+        "quote": "Chapter text"
+       },
+       "native": {
+        "engine": "mupdf",
+        "value": "x"
+       },
+       "device_id": "eink"
+      },
+      "hlc": "0001764240060000-0000-eink"
+     }
+    }
+   }
+  }
+ ],
+ "expect": {
+  "book": {
+   "b1": {
+    "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "title": "Emma"
+   }
+  },
+  "progress": {
+   "b1": {
+    "position": {
+     "fraction": 0.5,
+     "reflow": {
+      "spine": 3,
+      "quote": "Chapter text"
+     },
+     "native": {
+      "engine": "foliate",
+      "value": "x"
+     },
+     "device_id": "pc"
+    }
+   }
+  }
+ }
+}

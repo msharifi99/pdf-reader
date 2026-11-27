@@ -1,0 +1,146 @@
+{
+ "description": "Adding and removing a Book from a collection is one bool register per membership: the later change wins, in either arrival order.",
+ "server_time": 1764240600000,
+ "start": [
+  {
+   "entity": "book",
+   "id": "b1",
+   "fields": {
+    "sha256": {
+     "value": "1111111111111111111111111111111111111111111111111111111111111111",
+     "hlc": "0001764240000000-0000-server"
+    },
+    "title": {
+     "value": "Emma",
+     "hlc": "0001764240000000-0000-server"
+    }
+   }
+  },
+  {
+   "entity": "book",
+   "id": "b2",
+   "fields": {
+    "sha256": {
+     "value": "1111111111111111111111111111111111111111111111111111111111111111",
+     "hlc": "0001764240000000-0000-server"
+    },
+    "title": {
+     "value": "Persuasion",
+     "hlc": "0001764240000000-0000-server"
+    }
+   }
+  },
+  {
+   "entity": "collection",
+   "id": "c1",
+   "fields": {
+    "name": {
+     "value": "Austen",
+     "hlc": "0001764240000000-0000-pc"
+    },
+    "deleted": {
+     "value": false,
+     "hlc": "0001764240000000-0000-pc"
+    }
+   }
+  }
+ ],
+ "ops": [
+  {
+   "device": "pc",
+   "op": {
+    "op_id": "p1",
+    "entity": "collection_book",
+    "id": "c1:b1",
+    "fields": {
+     "member": {
+      "value": true,
+      "hlc": "0001764240060000-0000-pc"
+     }
+    }
+   }
+  },
+  {
+   "device": "eink",
+   "op": {
+    "op_id": "e1",
+    "entity": "collection_book",
+    "id": "c1:b1",
+    "fields": {
+     "member": {
+      "value": false,
+      "hlc": "0001764240120000-0000-eink"
+     }
+    }
+   }
+  },
+  {
+   "device": "eink",
+   "op": {
+    "op_id": "e2",
+    "entity": "collection_book",
+    "id": "c1:b2",
+    "fields": {
+     "member": {
+      "value": false,
+      "hlc": "0001764240060000-0000-eink"
+     }
+    }
+   }
+  },
+  {
+   "device": "pc",
+   "op": {
+    "op_id": "p2",
+    "entity": "collection_book",
+    "id": "c1:b2",
+    "fields": {
+     "member": {
+      "value": true,
+      "hlc": "0001764240180000-0000-pc"
+     }
+    }
+   }
+  },
+  {
+   "device": "eink",
+   "op": {
+    "op_id": "e3",
+    "entity": "collection_book",
+    "id": "c1:b2",
+    "fields": {
+     "member": {
+      "value": false,
+      "hlc": "0001764240120000-0000-eink"
+     }
+    }
+   }
+  }
+ ],
+ "expect": {
+  "book": {
+   "b1": {
+    "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "title": "Emma"
+   },
+   "b2": {
+    "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "title": "Persuasion"
+   }
+  },
+  "collection": {
+   "c1": {
+    "name": "Austen",
+    "deleted": false
+   }
+  },
+  "collection_book": {
+   "c1:b1": {
+    "member": false
+   },
+   "c1:b2": {
+    "member": true
+   }
+  }
+ }
+}

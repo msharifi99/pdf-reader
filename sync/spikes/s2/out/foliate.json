@@ -1,0 +1,205 @@
+{
+ "epub2.epub": [
+  {
+   "i": 0,
+   "id": "OEBPS/ch3.xhtml",
+   "linear": null,
+   "chars": 2044,
+   "head": "Chapter 3: Down the Rabbit-Hole Alice was beginning to get very "
+  },
+  {
+   "i": 1,
+   "id": "OEBPS/ch4.xhtml",
+   "linear": null,
+   "chars": 897,
+   "head": "Chapter 4: Letter to Mrs. Saville You will rejoice to hear that "
+  }
+ ],
+ "epub3.epub": [
+  {
+   "i": 0,
+   "id": "OEBPS/cover.xhtml",
+   "linear": null,
+   "chars": 0,
+   "head": ""
+  },
+  {
+   "i": 1,
+   "id": "OEBPS/ch1.xhtml",
+   "linear": null,
+   "chars": 4214,
+   "head": "Chapter 1: A Truth Universally Acknowledged It is a truth univer"
+  },
+  {
+   "i": 2,
+   "id": "OEBPS/ch2.xhtml",
+   "linear": null,
+   "chars": 2244,
+   "head": "Chapter 2: Loomings Call me Ishmael. Some years ago—never mind h"
+  },
+  {
+   "i": 3,
+   "id": "OEBPS/ch3.xhtml",
+   "linear": null,
+   "chars": 2044,
+   "head": "Chapter 3: Down the Rabbit-Hole Alice was beginning to get very "
+  },
+  {
+   "i": 4,
+   "id": "OEBPS/ch4.xhtml",
+   "linear": null,
+   "chars": 897,
+   "head": "Chapter 4: Letter to Mrs. Saville You will rejoice to hear that "
+  },
+  {
+   "i": 5,
+   "id": "OEBPS/notes.xhtml",
+   "linear": "no",
+   "chars": 135,
+   "head": "Notes ↩ In Austen’s day, “nerves” was a catch-all for fretfulnes"
+  }
+ ],
+ "publisher-styles.epub": [
+  {
+   "i": 0,
+   "id": "OEBPS/cover.xhtml",
+   "linear": null,
+   "chars": 0,
+   "head": ""
+  },
+  {
+   "i": 1,
+   "id": "OEBPS/ch1.xhtml",
+   "linear": null,
+   "chars": 4214,
+   "head": "Chapter 1: A Truth Universally Acknowledged It is a truth univer"
+  },
+  {
+   "i": 2,
+   "id": "OEBPS/ch2.xhtml",
+   "linear": null,
+   "chars": 2244,
+   "head": "Chapter 2: Loomings Call me Ishmael. Some years ago—never mind h"
+  },
+  {
+   "i": 3,
+   "id": "OEBPS/ch3.xhtml",
+   "linear": null,
+   "chars": 2044,
+   "head": "Chapter 3: Down the Rabbit-Hole Alice was beginning to get very "
+  },
+  {
+   "i": 4,
+   "id": "OEBPS/ch4.xhtml",
+   "linear": null,
+   "chars": 897,
+   "head": "Chapter 4: Letter to Mrs. Saville You will rejoice to hear that "
+  },
+  {
+   "i": 5,
+   "id": "OEBPS/notes.xhtml",
+   "linear": "no",
+   "chars": 135,
+   "head": "Notes ↩ In Austen’s day, “nerves” was a catch-all for fretfulnes"
+  }
+ ],
+ "mobi.mobi": [
+  {
+   "i": 0,
+   "id": "0",
+   "linear": null,
+   "chars": 103,
+   "head": "ContentsChapter 4: Letter to Mrs. SavilleChapter 1: A Truth Univ"
+  },
+  {
+   "i": 1,
+   "id": "1",
+   "linear": null,
+   "chars": 894,
+   "head": "Chapter 4: Letter to Mrs. SavilleYou will rejoice to hear that n"
+  },
+  {
+   "i": 2,
+   "id": "2",
+   "linear": null,
+   "chars": 4136,
+   "head": "Chapter 1: A Truth Universally AcknowledgedIt is a truth univers"
+  },
+  {
+   "i": 3,
+   "id": "3",
+   "linear": null,
+   "chars": 2174,
+   "head": "Chapter 2: LoomingsCall me Ishmael. Some years ago—never mind ho"
+  }
+ ],
+ "azw3.azw3": [
+  {
+   "i": 0,
+   "id": "0",
+   "linear": null,
+   "chars": 2174,
+   "head": "Chapter 2: LoomingsCall me Ishmael. Some years ago—never mind ho"
+  },
+  {
+   "i": 1,
+   "id": "1",
+   "linear": null,
+   "chars": 1355,
+   "head": "Chapter 3: Down the Rabbit-HoleAlice was beginning to get very t"
+  },
+  {
+   "i": 2,
+   "id": "2",
+   "linear": null,
+   "chars": 894,
+   "head": "Chapter 4: Letter to Mrs. SavilleYou will rejoice to hear that n"
+  }
+ ],
+ "fb2.fb2": [
+  {
+   "i": 0,
+   "id": "0",
+   "linear": null,
+   "chars": 1466,
+   "head": "Chapter 3: Down the Rabbit-Hole Alice was beginning to get very "
+  },
+  {
+   "i": 1,
+   "id": "1",
+   "linear": null,
+   "chars": 897,
+   "head": "Chapter 4: Letter to Mrs. Saville You will rejoice to hear that "
+  },
+  {
+   "i": 2,
+   "id": "2",
+   "linear": "no",
+   "chars": 57,
+   "head": "Notes1The note body: a rabbit-hole in a field, very deep."
+  }
+ ],
+ "fb2.fbz": [
+  {
+   "i": 0,
+   "id": "0",
+   "linear": null,
+   "chars": 1466,
+   "head": "Chapter 3: Down the Rabbit-Hole Alice was beginning to get very "
+  },
+  {
+   "i": 1,
+   "id": "1",
+   "linear": null,
+   "chars": 897,
+   "head": "Chapter 4: Letter to Mrs. Saville You will rejoice to hear that "
+  },
+  {
+   "i": 2,
+   "id": "2",
+   "linear": "no",
+   "chars": 57,
+   "head": "Notes1The note body: a rabbit-hole in a field, very deep."
+  }
+ ]
+}

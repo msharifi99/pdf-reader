@@ -1,0 +1,172 @@
+{
+ "description": "D14: collections with the same name (case-insensitive) made offline on two Devices merge into the older id; memberships combine, and later changes to the merged-away collection land on the survivor too.",
+ "server_time": 1764240600000,
+ "start": [
+  {
+   "entity": "book",
+   "id": "b1",
+   "fields": {
+    "sha256": {
+     "value": "1111111111111111111111111111111111111111111111111111111111111111",
+     "hlc": "0001764240000000-0000-server"
+    },
+    "title": {
+     "value": "Emma",
+     "hlc": "0001764240000000-0000-server"
+    }
+   }
+  },
+  {
+   "entity": "book",
+   "id": "b2",
+   "fields": {
+    "sha256": {
+     "value": "1111111111111111111111111111111111111111111111111111111111111111",
+     "hlc": "0001764240000000-0000-server"
+    },
+    "title": {
+     "value": "Persuasion",
+     "hlc": "0001764240000000-0000-server"
+    }
+   }
+  },
+  {
+   "entity": "book",
+   "id": "b3",
+   "fields": {
+    "sha256": {
+     "value": "1111111111111111111111111111111111111111111111111111111111111111",
+     "hlc": "0001764240000000-0000-server"
+    },
+    "title": {
+     "value": "Dune",
+     "hlc": "0001764240000000-0000-server"
+    }
+   }
+  }
+ ],
+ "ops": [
+  {
+   "device": "pc",
+   "op": {
+    "op_id": "p1",
+    "entity": "collection",
+    "id": "c-01",
+    "fields": {
+     "name": {
+      "value": "Sci-Fi",
+      "hlc": "0001764240060000-0000-pc"
+     },
+     "deleted": {
+      "value": false,
+      "hlc": "0001764240060000-0000-pc"
+     }
+    }
+   }
+  },
+  {
+   "device": "pc",
+   "op": {
+    "op_id": "p2",
+    "entity": "collection_book",
+    "id": "c-01:b1",
+    "fields": {
+     "member": {
+      "value": true,
+      "hlc": "0001764240060000-0000-pc"
+     }
+    }
+   }
+  },
+  {
+   "device": "eink",
+   "op": {
+    "op_id": "e1",
+    "entity": "collection",
+    "id": "c-02",
+    "fields": {
+     "name": {
+      "value": "sci-fi",
+      "hlc": "0001764240120000-0000-eink"
+     },
+     "deleted": {
+      "value": false,
+      "hlc": "0001764240120000-0000-eink"
+     }
+    }
+   }
+  },
+  {
+   "device": "eink",
+   "op": {
+    "op_id": "e2",
+    "entity": "collection_book",
+    "id": "c-02:b2",
+    "fields": {
+     "member": {
+      "value": true,
+      "hlc": "0001764240120000-0000-eink"
+     }
+    }
+   }
+  },
+  {
+   "device": "eink",
+   "op": {
+    "op_id": "e3",
+    "entity": "collection_book",
+    "id": "c-02:b3",
+    "fields": {
+     "member": {
+      "value": true,
+      "hlc": "0001764240240000-0000-eink"
+     }
+    }
+   }
+  }
+ ],
+ "expect": {
+  "book": {
+   "b1": {
+    "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "title": "Emma"
+   },
+   "b2": {
+    "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "title": "Persuasion"
+   },
+   "b3": {
+    "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "title": "Dune"
+   }
+  },
+  "collection": {
+   "c-01": {
+    "name": "Sci-Fi",
+    "deleted": false
+   },
+   "c-02": {
+    "name": "sci-fi",
+    "deleted": true,
+    "merged_into": "c-01"
+   }
+  },
+  "collection_book": {
+   "c-01:b1": {
+    "member": true
+   },
+   "c-02:b2": {
+    "member": true
+   },
+   "c-01:b2": {
+    "member": true
+   },
+   "c-02:b3": {
+    "member": true
+   },
+   "c-01:b3": {
+    "member": true
+   }
+  }
+ }
+}

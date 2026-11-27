@@ -1,0 +1,125 @@
+{
+ "mupdf_version": "1.27.1",
+ "epub2.epub": [
+  {
+   "i": 0,
+   "pages": 4,
+   "chars": 2032,
+   "head": "Chapter 3: Down the Rabbit-Hole Alice was beginning to get very "
+  },
+  {
+   "i": 1,
+   "pages": 2,
+   "chars": 897,
+   "head": "Chapter 4: Letter to Mrs. Saville You will rejoice to hear that "
+  }
+ ],
+ "epub3.epub": [
+  {
+   "i": 0,
+   "pages": 1,
+   "chars": 0,
+   "head": ""
+  },
+  {
+   "i": 1,
+   "pages": 9,
+   "chars": 4214,
+   "head": "Chapter 1: A Truth Universally Acknowledged It is a truth univer"
+  },
+  {
+   "i": 2,
+   "pages": 5,
+   "chars": 2252,
+   "head": "Chapter 2: Loomings Call me Ishmael. Some years ago— never mind "
+  },
+  {
+   "i": 3,
+   "pages": 4,
+   "chars": 2032,
+   "head": "Chapter 3: Down the Rabbit-Hole Alice was beginning to get very "
+  },
+  {
+   "i": 4,
+   "pages": 2,
+   "chars": 897,
+   "head": "Chapter 4: Letter to Mrs. Saville You will rejoice to hear that "
+  },
+  {
+   "i": 5,
+   "pages": 1,
+   "chars": 135,
+   "head": "Notes ↩ In Austen’s day, “nerves” was a catch-all for fretfulnes"
+  }
+ ],
+ "publisher-styles.epub": [
+  {
+   "i": 0,
+   "pages": 1,
+   "chars": 0,
+   "head": ""
+  },
+  {
+   "i": 1,
+   "pages": 11,
+   "chars": 4216,
+   "head": "Chapter 1: A Truth Universally Acknowledged It is a truth univer"
+  },
+  {
+   "i": 2,
+   "pages": 7,
+   "chars": 2248,
+   "head": "Chapter 2: Loomings Call me Ishmael. Some years ago—never mind h"
+  },
+  {
+   "i": 3,
+   "pages": 5,
+   "chars": 2033,
+   "head": "Chapter 3: Down the Rabbit-Hole Alice was beginning to get very "
+  },
+  {
+   "i": 4,
+   "pages": 3,
+   "chars": 897,
+   "head": "Chapter 4: Letter to Mrs. Saville You will rejoice to hear that "
+  },
+  {
+   "i": 5,
+   "pages": 1,
+   "chars": 135,
+   "head": "Notes ↩ In Austen’s day, “nerves” was a catch-all for fretfulnes"
+  }
+ ],
+ "mobi.mobi": [
+  {
+   "i": 0,
+   "pages": 10,
+   "chars": 7353,
+   "head": "Contents Chapter 4: Letter to Mrs. Saville Chapter 1: A Truth Un"
+  }
+ ],
+ "azw3.azw3": [
+  {
+   "i": 0,
+   "pages": 1,
+   "chars": 0,
+   "head": ""
+  }
+ ],
+ "fb2.fb2": [
+  {
+   "i": 0,
+   "pages": 5,
+   "chars": 2980,
+   "head": "Chapter 3: Down the Rabbit- Hole Alice was beginning to get very"
+  }
+ ],
+ "fb2.fbz": [
+  {
+   "i": 0,
+   "pages": 5,
+   "chars": 2980,
+   "head": "Chapter 3: Down the Rabbit- Hole Alice was beginning to get very"
+  }
+ ]
+}

@@ -1,0 +1,212 @@
+{
+ "description": "Trust-boundary checks: unknown entity or field, server-only fields, wrong types, HLCs naming another Device, malformed ids, unknown and purged Books are rejected and change nothing.",
+ "server_time": 1764240600000,
+ "start": [
+  {
+   "entity": "book",
+   "id": "b1",
+   "fields": {
+    "sha256": {
+     "value": "1111111111111111111111111111111111111111111111111111111111111111",
+     "hlc": "0001764240000000-0000-server"
+    },
+    "title": {
+     "value": "Emma",
+     "hlc": "0001764240000000-0000-server"
+    }
+   }
+  },
+  {
+   "entity": "book",
+   "id": "gone",
+   "fields": {
+    "sha256": {
+     "value": "2222222222222222222222222222222222222222222222222222222222222222",
+     "hlc": "0001764240000000-0000-server"
+    },
+    "purged": {
+     "value": true,
+     "hlc": "0001764240060000-0000-server"
+    }
+   }
+  }
+ ],
+ "ops": [
+  {
+   "device": "pc",
+   "op": {
+    "op_id": "r1",
+    "entity": "shelf",
+    "id": "x",
+    "fields": {
+     "name": {
+      "value": "x",
+      "hlc": "0001764240060000-0000-pc"
+     }
+    }
+   }
+  },
+  {
+   "device": "pc",
+   "op": {
+    "op_id": "r2",
+    "entity": "book",
+    "id": "b1",
+    "fields": {
+     "colour": {
+      "value": "red",
+      "hlc": "0001764240060000-0000-pc"
+     }
+    }
+   }
+  },
+  {
+   "device": "pc",
+   "op": {
+    "op_id": "r3",
+    "entity": "book",
+    "id": "b1",
+    "fields": {
+     "sha256": {
+      "value": "00",
+      "hlc": "0001764240060000-0000-pc"
+     }
+    }
+   }
+  },
+  {
+   "device": "pc",
+   "op": {
+    "op_id": "r4",
+    "entity": "book",
+    "id": "b1",
+    "fields": {
+     "series_index": {
+      "value": "two",
+      "hlc": "0001764240060000-0000-pc"
+     }
+    }
+   }
+  },
+  {
+   "device": "pc",
+   "op": {
+    "op_id": "r5",
+    "entity": "progress",
+    "id": "b1",
+    "fields": {
+     "position": {
+      "value": {
+       "fraction": 2
+      },
+      "hlc": "0001764240060000-0000-pc"
+     }
+    }
+   }
+  },
+  {
+   "device": "pc",
+   "op": {
+    "op_id": "r6",
+    "entity": "book",
+    "id": "b1",
+    "fields": {
+     "title": {
+      "value": "spoof",
+      "hlc": "0001764240060000-0000-eink"
+     }
+    }
+   }
+  },
+  {
+   "device": "pc",
+   "op": {
+    "op_id": "r7",
+    "entity": "annotation",
+    "id": "a9",
+    "fields": {
+     "book_id": {
+      "value": "nope",
+      "hlc": "0001764240060000-0000-pc"
+     },
+     "kind": {
+      "value": "highlight",
+      "hlc": "0001764240060000-0000-pc"
+     }
+    }
+   }
+  },
+  {
+   "device": "pc",
+   "op": {
+    "op_id": "r8",
+    "entity": "progress",
+    "id": "gone",
+    "fields": {
+     "position": {
+      "value": {
+       "fraction": 0.1
+      },
+      "hlc": "0001764240060000-0000-pc"
+     }
+    }
+   }
+  },
+  {
+   "device": "pc",
+   "op": {
+    "op_id": "r9",
+    "entity": "collection_book",
+    "id": "c1",
+    "fields": {
+     "member": {
+      "value": true,
+      "hlc": "0001764240060000-0000-pc"
+     }
+    }
+   }
+  },
+  {
+   "device": "pc",
+   "op": {
+    "op_id": "r10",
+    "entity": "annotation",
+    "id": "a1",
+    "fields": {
+     "book_id": {
+      "value": "b1",
+      "hlc": "0001764240060000-0000-pc"
+     },
+     "kind": {
+      "value": "scribble",
+      "hlc": "0001764240060000-0000-pc"
+     }
+    }
+   }
+  }
+ ],
+ "expect": {
+  "book": {
+   "b1": {
+    "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "title": "Emma"
+   },
+   "gone": {
+    "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+    "purged": true
+   }
+  }
+ },
+ "expect_rejected": {
+  "r1": "unknown_entity",
+  "r2": "unknown_field",
+  "r3": "read_only_field",
+  "r4": "bad_value",
+  "r5": "bad_value",
+  "r6": "foreign_hlc",
+  "r7": "unknown_book",
+  "r8": "book_purged",
+  "r9": "bad_id",
+  "r10": "bad_value"
+ }
+}

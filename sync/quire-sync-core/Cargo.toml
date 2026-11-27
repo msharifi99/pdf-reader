@@ -1,0 +1,17 @@
+[package]
+name = "quire-sync-core"
+description = "Quire sync protocol types, hybrid logical clock and per-field last-writer-wins merge. No I/O."
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[features]
+# Simulated Devices for convergence tests (used by this crate's tests and quire-server's).
+sim = []
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+quire-sync-core = { path = ".", features = ["sim"] }

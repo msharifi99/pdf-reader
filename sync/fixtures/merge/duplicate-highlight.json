@@ -1,0 +1,224 @@
+{
+ "description": "D15: the same passage highlighted on two Devices (same Book, same anchor) merges into the older id, which takes the duplicate's note. Overlapping but different highlights both stay.",
+ "server_time": 1764240600000,
+ "start": [
+  {
+   "entity": "book",
+   "id": "b1",
+   "fields": {
+    "sha256": {
+     "value": "1111111111111111111111111111111111111111111111111111111111111111",
+     "hlc": "0001764240000000-0000-server"
+    },
+    "title": {
+     "value": "Emma",
+     "hlc": "0001764240000000-0000-server"
+    }
+   }
+  }
+ ],
+ "ops": [
+  {
+   "device": "pc",
+   "op": {
+    "op_id": "p1",
+    "entity": "annotation",
+    "id": "h-01",
+    "fields": {
+     "book_id": {
+      "value": "b1",
+      "hlc": "0001764240060000-0000-pc"
+     },
+     "kind": {
+      "value": "highlight",
+      "hlc": "0001764240060000-0000-pc"
+     },
+     "color": {
+      "value": "yellow",
+      "hlc": "0001764240060000-0000-pc"
+     },
+     "anchor": {
+      "value": {
+       "quote": {
+        "exact": "It is a truth",
+        "prefix": "",
+        "suffix": " universally"
+       },
+       "start": {
+        "fraction": 0.2,
+        "reflow": {
+         "spine": 1,
+         "quote": "It is a truth"
+        }
+       }
+      },
+      "hlc": "0001764240060000-0000-pc"
+     },
+     "deleted": {
+      "value": false,
+      "hlc": "0001764240060000-0000-pc"
+     }
+    }
+   }
+  },
+  {
+   "device": "eink",
+   "op": {
+    "op_id": "e1",
+    "entity": "annotation",
+    "id": "h-02",
+    "fields": {
+     "book_id": {
+      "value": "b1",
+      "hlc": "0001764240120000-0000-eink"
+     },
+     "kind": {
+      "value": "highlight",
+      "hlc": "0001764240120000-0000-eink"
+     },
+     "color": {
+      "value": "yellow",
+      "hlc": "0001764240120000-0000-eink"
+     },
+     "anchor": {
+      "value": {
+       "quote": {
+        "exact": "It is a truth",
+        "prefix": "",
+        "suffix": " universally"
+       },
+       "start": {
+        "fraction": 0.2,
+        "reflow": {
+         "spine": 1,
+         "quote": "It is a truth"
+        }
+       }
+      },
+      "hlc": "0001764240120000-0000-eink"
+     },
+     "deleted": {
+      "value": false,
+      "hlc": "0001764240120000-0000-eink"
+     },
+     "note": {
+      "value": "dup note",
+      "hlc": "0001764240120000-0000-eink"
+     }
+    }
+   }
+  },
+  {
+   "device": "eink",
+   "op": {
+    "op_id": "e2",
+    "entity": "annotation",
+    "id": "h-03",
+    "fields": {
+     "book_id": {
+      "value": "b1",
+      "hlc": "0001764240120000-0000-eink"
+     },
+     "kind": {
+      "value": "highlight",
+      "hlc": "0001764240120000-0000-eink"
+     },
+     "color": {
+      "value": "yellow",
+      "hlc": "0001764240120000-0000-eink"
+     },
+     "anchor": {
+      "value": {
+       "quote": {
+        "exact": "Call me Ishmael."
+       },
+       "start": {
+        "fraction": 0.1,
+        "reflow": {
+         "spine": 2,
+         "quote": "Call me Ishmael."
+        }
+       }
+      },
+      "hlc": "0001764240120000-0000-eink"
+     },
+     "deleted": {
+      "value": false,
+      "hlc": "0001764240120000-0000-eink"
+     }
+    }
+   }
+  }
+ ],
+ "expect": {
+  "book": {
+   "b1": {
+    "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "title": "Emma"
+   }
+  },
+  "annotation": {
+   "h-01": {
+    "book_id": "b1",
+    "kind": "highlight",
+    "color": "yellow",
+    "anchor": {
+     "quote": {
+      "exact": "It is a truth",
+      "prefix": "",
+      "suffix": " universally"
+     },
+     "start": {
+      "fraction": 0.2,
+      "reflow": {
+       "spine": 1,
+       "quote": "It is a truth"
+      }
+     }
+    },
+    "deleted": false,
+    "note": "dup note"
+   },
+   "h-02": {
+    "book_id": "b1",
+    "kind": "highlight",
+    "color": "yellow",
+    "anchor": {
+     "quote": {
+      "exact": "It is a truth",
+      "prefix": "",
+      "suffix": " universally"
+     },
+     "start": {
+      "fraction": 0.2,
+      "reflow": {
+       "spine": 1,
+       "quote": "It is a truth"
+      }
+     }
+    },
+    "deleted": true,
+    "note": "dup note",
+    "merged_into": "h-01"
+   },
+   "h-03": {
+    "book_id": "b1",
+    "kind": "highlight",
+    "color": "yellow",
+    "anchor": {
+     "quote": {
+      "exact": "Call me Ishmael."
+     },
+     "start": {
+      "fraction": 0.1,
+      "reflow": {
+       "spine": 2,
+       "quote": "Call me Ishmael."
+      }
+     }
+    },
+    "deleted": false
+   }
+  }
+ }
+}
