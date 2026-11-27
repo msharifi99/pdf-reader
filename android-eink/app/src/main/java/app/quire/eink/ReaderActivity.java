@@ -167,6 +167,7 @@ public class ReaderActivity extends Activity implements Reader.Listener, PageVie
             @Override public void contents() { openContents(); }
             @Override public void search() { openSearch(); }
             @Override public void typography() { openTypography(); }
+            @Override public void light() { openLight(); }
             @Override public void bookmark() { toggleBookmark(); }
             @Override public void more(View anchor) { openMore(anchor); }
         });
@@ -853,6 +854,14 @@ public class ReaderActivity extends Activity implements Reader.Listener, PageVie
         String msg = bookTitle() + "\n" + (author == null || author.trim().length() == 0 ? "Unknown author" : author.trim())
                 + "\n" + ext + " · " + size + "\n" + path;
         new KitDialog(this, "Book details").setMessage(msg).primary("Close", null).show(overlays);
+    }
+
+    // ---- light --------------------------------------------------------------------------------------------------
+
+    private void openLight() {
+        if (overlays.isOpen()) return;
+        if (chromeOn) hideChrome(true);   // the page stays visible to judge the light by
+        new app.quire.eink.ui.reader.LightSheet(this).sheet.show(overlays);
     }
 
     // ---- typography ---------------------------------------------------------------------------------------------

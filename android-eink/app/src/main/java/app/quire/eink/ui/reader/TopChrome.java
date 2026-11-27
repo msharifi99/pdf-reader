@@ -10,18 +10,19 @@ import app.quire.eink.R;
 import app.quire.eink.ui.kit.IconButton;
 import app.quire.eink.ui.kit.Ink;
 
-/** Reader chrome, top bar (DESIGN 4.6): back, title + chapter, contents, search, Aa/fit, bookmark, more. 96 px, 1 px ink rule. */
+/** Reader chrome, top bar (DESIGN 4.6): back, title + chapter, contents, search, light, Aa/fit, bookmark, more. 96 px, 1 px ink rule. */
 public final class TopChrome extends ViewGroup {
     public interface Actions {
         void back();
         void contents();
         void search();
         void typography();
+        void light();
         void bookmark();
         void more(View anchor);
     }
 
-    private final IconButton back, contents, search, type, bookmark, more;
+    private final IconButton back, contents, search, light, type, bookmark, more;
     private final Paint pTitle, pSub;
     private String title = "", chapter, shownTitle, shownSub;
 
@@ -35,6 +36,7 @@ public final class TopChrome extends ViewGroup {
         back = add(R.drawable.ic_back, new View.OnClickListener() { @Override public void onClick(View v) { a.back(); } });
         contents = add(R.drawable.ic_contents, new View.OnClickListener() { @Override public void onClick(View v) { a.contents(); } });
         search = add(R.drawable.ic_search, new View.OnClickListener() { @Override public void onClick(View v) { a.search(); } });
+        light = add(R.drawable.ic_light, new View.OnClickListener() { @Override public void onClick(View v) { a.light(); } });
         type = add(fixedLayout ? R.drawable.ic_fit : R.drawable.ic_type, new View.OnClickListener() { @Override public void onClick(View v) { a.typography(); } });
         bookmark = add(R.drawable.ic_bookmark, new View.OnClickListener() { @Override public void onClick(View v) { a.bookmark(); } });
         more = add(R.drawable.ic_more, new View.OnClickListener() { @Override public void onClick(View v) { a.more(more); } });
@@ -66,7 +68,7 @@ public final class TopChrome extends ViewGroup {
     @Override protected void onLayout(boolean ch, int l, int t, int r, int b) {
         int box = Ink.px(Ink.ICON_BOX), y = (getHeight() - box) / 2, x = Ink.px(14);
         back.layout(x, y, x + box, y + box);
-        View[] right = {contents, search, type, bookmark, more};
+        View[] right = {contents, search, light, type, bookmark, more};
         int rx = getWidth() - Ink.px(14) - right.length * box;
         for (View v : right) { v.layout(rx, y, rx + box, y + box); rx += box; }
     }
@@ -74,7 +76,7 @@ public final class TopChrome extends ViewGroup {
     @Override protected void onDraw(Canvas c) {
         Ink.rect(c, 0, 0, getWidth(), getHeight(), Ink.PAPER);
         if (shownTitle == null) {
-            float max = Ink.px(404 - 8 - 92);
+            float max = Ink.px(758 - 14 - 6 * Ink.ICON_BOX - 8 - 92);   // up to the six right-hand icons
             shownTitle = Ink.ellipsize(title, pTitle, max);
             shownSub = chapter == null ? null : Ink.ellipsize(chapter, pSub, max);
         }

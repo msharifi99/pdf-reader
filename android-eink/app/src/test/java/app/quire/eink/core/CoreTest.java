@@ -81,6 +81,15 @@ public class CoreTest {
         assertTrue(s.css("/f/").contains("font-weight:bold"));
     }
 
+    @Test public void frontlightCurve() {
+        assertEquals(5, app.quire.eink.eink.Frontlight.toValue(0));       // never 0/1: the driver reads those as full
+        assertEquals(255, app.quire.eink.eink.Frontlight.toValue(100));
+        assertEquals(255, app.quire.eink.eink.Frontlight.toValue(140));  // clamped
+        for (int p = 1; p <= 100; p++) assertTrue(app.quire.eink.eink.Frontlight.toValue(p) > app.quire.eink.eink.Frontlight.toValue(p - 1));   // every % changes the light
+        for (int p = 0; p <= 100; p++) assertEquals(p, app.quire.eink.eink.Frontlight.toPct(app.quire.eink.eink.Frontlight.toValue(p)));
+        assertEquals(0, app.quire.eink.eink.Frontlight.toPct(1));
+    }
+
     @Test public void timeLeft() {
         Book b = new Book(1, "p", "epub", "t", "a", 0, 0, 0, 0, 0, false, false, "b:1", 0.5f, false, 0, 36000, 12);
         assertEquals(18000, b.secondsLeft());
