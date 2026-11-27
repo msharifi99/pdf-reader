@@ -33,6 +33,7 @@ import app.quire.eink.ui.kit.Ink;
 import app.quire.eink.ui.kit.KitActivity;
 import app.quire.eink.ui.kit.Pager;
 import app.quire.eink.ui.kit.PagerFooter;
+import app.quire.eink.sync.SyncEngine;
 import app.quire.eink.ui.kit.TopBar;
 
 /**
@@ -78,6 +79,12 @@ public class LibraryActivity extends KitActivity implements BookView.Host, BookS
 
     private FrameLayout root;
     private TopBar bar;
+    /** Quire Sync status (PRD story 11): shown only while paired; the icon changes only when the state does. */
+    private app.quire.eink.ui.kit.IconButton syncBadge;
+    private String syncShown;
+    private final SyncEngine.Listener syncListener = new SyncEngine.Listener() {
+        @Override public void onStatus(SyncEngine.Status s) { paintSync(s); }
+    };
     private Hero hero;
     private ShelfHeader header;
     private Pager pgGrid, pgList, pager;
@@ -113,6 +120,12 @@ public class LibraryActivity extends KitActivity implements BookView.Host, BookS
         bar.addAction(R.drawable.ic_search, new View.OnClickListener() {
             @Override public void onClick(View v) { startActivityForResult(new Intent(LibraryActivity.this, SearchActivity.class), REQ_SEARCH); }
         });
+        syncBadge = bar.addAction(R.drawable.ic_refresh, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent().setClassName(LibraryActivity.this, "app.quire.eink.ui.settings.SettingsActivity").putExtra("section", "sync"));
+            }
+        });
+        syncBadge.setVisibility(View.GONE);
         root.addView(bar, new FrameLayout.LayoutParams(-1, Ink.px(Ink.BAR_H)));
 
         hero = new Hero(this, this, new View.OnClickListener() {
@@ -208,6 +221,8 @@ public class LibraryActivity extends KitActivity implements BookView.Host, BookS
         resumed = true;
         bar.setTitle(Fmt.greeting());
         app.books.addListener(this);
+        app.sync.addListener(syncListener);
+        paintSync(app.sync.status());
         if (hero != null) hero.resume.setLabel("Resume");
         reload(false, true);   // first start, or back from the reader / Settings: FULL once the data is in
         if (scanning) { h.removeCallbacks(statusTick); h.postDelayed(statusTick, 1500); }
@@ -217,6 +232,7 @@ public class LibraryActivity extends KitActivity implements BookView.Host, BookS
         super.onPause();
         resumed = false;
         app.books.removeListener(this);
+        app.sync.removeListener(syncListener);
         h.removeCallbacks(flushRun);
         h.removeCallbacks(statusTick);
         flushPending = false;
@@ -510,6 +526,16 @@ public class LibraryActivity extends KitActivity implements BookView.Host, BookS
     }
 
     @Override public void onMenu(Book b) { BookSheet.show(this, b); }
+
+    private void paintSync(SyncEngine.Status s) {
+        String shown = !s.paired() ? null : SyncEngine.ERROR.equals(s.state) || SyncEngine.REVOKED.equals(s.state) || SyncEngine.OFFLINE.equals(s.state) ? "warn" : "ok";
+        if (shown == null ? syncShown == null : shown.equals(syncShown)) return;
+        syncShown = shown;
+        syncBadge.setVisibility(shown == null ? View.GONE : View.VISIBLE);
+        syncBadge.setIcon("warn".equals(shown) ? R.drawable.ic_info : R.drawable.ic_refresh);
+        bar.requestLayout();
+        Ink.refresh(bar, Ink.PARTIAL);
+    }
 
     private void openSettings() {
         startActivity(new Intent().setClassName(this, "app.quire.eink.ui.settings.SettingsActivity"));

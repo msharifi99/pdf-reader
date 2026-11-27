@@ -12,6 +12,10 @@ public final class Open {
     private Open() {}
 
     public static void book(Activity a, Book b) {
+        if (b.synced() && !b.onDevice()) {   // only in the cloud: download, then open (PRD story 13)
+            if (a instanceof app.quire.eink.ui.kit.KitActivity) Downloading.show((app.quire.eink.ui.kit.KitActivity) a, b);
+            return;
+        }
         final long id = b.id;
         Bg.post(new Runnable() {
             @Override public void run() { QuireApp.get().books.markOpened(id); }

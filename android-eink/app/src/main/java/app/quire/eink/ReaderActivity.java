@@ -127,6 +127,12 @@ public class ReaderActivity extends Activity implements Reader.Listener, PageVie
 
     // progress
     private boolean resumed, finishedFlag;
+    /** Quire Sync moved the place: the page it lands on isn't saved back (it came from the server). */
+    private boolean syncLanding, syncQuiet;
+    private final app.quire.eink.sync.SyncEngine.Listener syncListener = new app.quire.eink.sync.SyncEngine.Listener() {
+        @Override public void onProgressMoved(long id, String deviceName) { if (id == bookId) followSync(deviceName); }
+        @Override public void onAnnotations(long id) { if (id == bookId && annot != null) annot.reload(); }
+    };
     private long lastTurnAt;
     private int secs;
 
@@ -139,6 +145,7 @@ public class ReaderActivity extends Activity implements Reader.Listener, PageVie
         settings = app.settings;
         Intent in = getIntent();
         app.worker.readerOpen = true;
+        app.sync.addListener(syncListener);
         Reader.DEBUG = BuildConfig.DEBUG && in.getBooleanExtra("keepon", false);
         if (Reader.DEBUG) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
                     | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD);
@@ -211,7 +218,7 @@ public class ReaderActivity extends Activity implements Reader.Listener, PageVie
             base.rtl = comic && settings.comicsRtl();
             final FixedStyle f = BookPrefs.fixedFromJson(json, base);
             final boolean bookOnly = json != null && !fixed;
-            if (id > 0) books.markOpened(id);
+            if (id > 0) { books.markOpened(id); app.sync.bookOpened(id); }   // D12: sync when a book opens
             final Book fb = b;
             final long fid = id;
             final Typography ft = t;
@@ -501,8 +508,30 @@ public class ReaderActivity extends Activity implements Reader.Listener, PageVie
         view.show(bmp, ghost ? Refresh.FULL : mode);
         if (why == Reader.TURN && ++turnsSinceJump > 20) clearOrigin();
         if (chromeOn) refreshChrome();
+        syncQuiet = syncLanding;
+        syncLanding = false;
+        if (syncQuiet) return;
         noteTurn();
         scheduleSave();
+    }
+
+    /** Another Device moved this book's place (PRD story 21): go there, with Undo back to where I was. */
+    private void followSync(final String deviceName) {
+        if (reader == null || !reader.isOpen() || reader.position() == null) return;
+        final String beforePos = reader.position();
+        final float beforeFr = reader.fraction();
+        final long id = bookId;
+        app.worker.post(Worker.COVER, new Runnable() { @Override public void run() {
+            final Book b = app.books.get(id);
+            app.worker.ui.post(new Runnable() { @Override public void run() {
+                if (b == null || b.position == null || reader == null || !reader.isOpen() || b.position.equals(reader.position())) return;
+                syncLanding = true;
+                reader.goToPosition(b.position, b.fraction);
+                overlays.toast("Moved to where you are on " + deviceName, "Undo", new Runnable() { @Override public void run() {
+                    reader.goToPosition(beforePos, beforeFr);   // lands as an ordinary jump: saved, and synced back
+                } });
+            } });
+        } });
     }
 
     private String left, right;
@@ -925,6 +954,8 @@ public class ReaderActivity extends Activity implements Reader.Listener, PageVie
         lastTurnAt = 0;
         h.removeCallbacks(saveRun);
         saveProgress();
+        final long id = bookId;
+        if (id > 0) app.worker.post(Worker.COVER, new Runnable() { @Override public void run() { app.sync.bookClosed(id); } });   // after the save above (D12)
     }
 
     // ---- progress -----------------------------------------------------------------------------------------------
@@ -944,7 +975,7 @@ public class ReaderActivity extends Activity implements Reader.Listener, PageVie
     }
 
     private void saveProgress() {
-        if (bookId <= 0 || reader == null || !reader.isOpen() || reader.position() == null) return;
+        if (bookId <= 0 || reader == null || !reader.isOpen() || reader.position() == null || syncQuiet) return;
         final String pos = reader.position();
         final float fr = reader.fraction();
         if (finishedFlag && fr < 0.9f) finishedFlag = false;
@@ -978,6 +1009,7 @@ public class ReaderActivity extends Activity implements Reader.Listener, PageVie
     @Override protected void onDestroy() {
         super.onDestroy();
         h.removeCallbacksAndMessages(null);
+        app.sync.removeListener(syncListener);
         app.worker.readerOpen = false;
         if (reader != null) reader.close();
     }

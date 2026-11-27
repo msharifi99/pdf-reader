@@ -51,6 +51,10 @@ public final class Fmt {
     public static boolean sameDisplay(Book a, Book b) {
         return a != null && b != null && a.id == b.id && a.missing == b.missing && a.finished == b.finished
                 && a.fraction == b.fraction && a.isNew() == b.isNew() && a.title.equals(b.title) && a.author.equals(b.author)
-                && a.format.equals(b.format) && a.secPerFraction == b.secPerFraction && a.histN == b.histN;
+                && a.format.equals(b.format) && a.secPerFraction == b.secPerFraction && a.histN == b.histN
+                && a.downloadState.equals(b.downloadState) && eq(a.uploadState, b.uploadState) && eq(a.syncId, b.syncId);
+    }
+
+    private static boolean eq(Object a, Object b) { return a == null ? b == null : a.equals(b);
     }
 }

@@ -91,10 +91,16 @@ public final class Overlays {
     }
 
     /** Toast: one at a time, 4 s, region repainted PARTIAL afterwards. Not modal. */
-    public void toast(String text) {
+    public void toast(String text) { toast(text, null, null); }
+
+    /** A toast with one action at its right ("Undo"), shown 8 s; tapping it runs the action and closes the toast. */
+    public void toast(String text, String action, final Runnable onAction) {
         ensureLayer();
         dismissToast();
-        toast = new ToastView(act, text);
+        toast = new ToastView(act, text, action);
+        if (onAction != null) toast.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { dismissToast(); onAction.run(); }
+        });
         layer.setVisibility(View.VISIBLE);
         int w = Math.min(Ink.px(662), toast.maxWidth());
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, Ink.px(56), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
@@ -102,7 +108,7 @@ public final class Overlays {
         layer.addView(toast, lp);
         Rect r = new Rect((Ink.screenW() - w) / 2, Ink.px(872), (Ink.screenW() + w) / 2, Ink.px(928));
         Ink.refresh(decor(), Ink.PARTIAL, r);
-        h.postDelayed(hideToast, TOAST_MS);
+        h.postDelayed(hideToast, onAction != null ? 2 * TOAST_MS : TOAST_MS);
     }
 
     private void dismissToast() {
@@ -170,13 +176,20 @@ public final class Overlays {
 
     /** Ink box, paper text, radius 8. */
     private static final class ToastView extends View {
-        private final String text;
-        private final android.graphics.Paint p;
-        ToastView(Context c, String text) { super(c); this.text = text; p = Ink.paint(c, Ink.T_TOAST); p.setTextAlign(android.graphics.Paint.Align.CENTER); }
-        int maxWidth() { return Math.round(p.measureText(text)) + 2 * Ink.px(24); }
+        private final String text, action;
+        private final android.graphics.Paint p, pa;
+        ToastView(Context c, String text, String action) {
+            super(c); this.text = text; this.action = action;
+            p = Ink.paint(c, Ink.T_TOAST); p.setTextAlign(android.graphics.Paint.Align.CENTER);
+            pa = Ink.paint(c, Ink.T_TOAST); pa.setFakeBoldText(true); pa.setUnderlineText(true); pa.setTextAlign(android.graphics.Paint.Align.RIGHT);
+        }
+        private int actionW() { return action == null ? 0 : Math.round(pa.measureText(action)) + Ink.px(32); }
+        int maxWidth() { return Math.round(p.measureText(text)) + 2 * Ink.px(24) + actionW(); }
         @Override protected void onDraw(Canvas c) {
             Ink.box(c, 0, 0, getWidth(), getHeight(), Ink.px(8), 0, 0, Ink.INK);
-            c.drawText(Ink.ellipsize(text, p, getWidth() - 2 * Ink.px(24)), getWidth() / 2f, Ink.baseline(p, getHeight() / 2f), p);
+            int aw = actionW();
+            c.drawText(Ink.ellipsize(text, p, getWidth() - 2 * Ink.px(24) - aw), (getWidth() - aw) / 2f, Ink.baseline(p, getHeight() / 2f), p);
+            if (action != null) c.drawText(action, getWidth() - Ink.px(24), Ink.baseline(pa, getHeight() / 2f), pa);
         }
     }
 }

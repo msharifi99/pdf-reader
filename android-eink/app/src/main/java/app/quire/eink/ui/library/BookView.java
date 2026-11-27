@@ -76,8 +76,19 @@ abstract class BookView extends Ctl {
 
     @Override public void tap(float x, float y) { if (book != null) host.onOpen(book); }
 
-    /** "64%", "New" or "" (finished uses a check icon instead). */
+    /** Quire Sync state for a tile or row, or null for a book whose file is here. */
+    static String cloud(Book b, boolean longForm) {
+        if ("queued".equals(b.uploadState)) return longForm ? "Adding to Library…" : "Adding…";
+        if ("failed".equals(b.uploadState)) return longForm ? "Couldn’t add to Library" : "Not added";
+        if (!b.synced() || b.onDevice()) return null;
+        if ("downloading".equals(b.downloadState) || "queued".equals(b.downloadState)) return longForm ? "Downloading…" : "Downloading";
+        return longForm ? "In the cloud · " + app.quire.eink.ui.common.Fmt.size(b.size) : "In cloud";
+    }
+
+    /** "64%", "New" or "" (finished uses a check icon instead); cloud books say so. */
     static String status(Book b) {
+        String cl = cloud(b, false);
+        if (cl != null && (b.isNew() || !b.synced() || !b.onDevice())) return cl;
         if (b.finished) return null;
         if (b.isNew()) return b.missing ? "" : "New";
         return b.fraction > 0 ? b.percent() + "%" : "";

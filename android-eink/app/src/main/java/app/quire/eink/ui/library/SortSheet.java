@@ -23,7 +23,7 @@ final class SortSheet {
 
     static void show(final LibraryActivity a) {
         final Settings st = a.settingsRef();
-        final int[] v = {st.sort(), st.filter(), st.formatFilter()};
+        final int[] v = {st.sort(), st.filter(), st.formatFilter(), st.libOnDevice() ? 1 : 0};
         final int[] orig = v.clone();
         final BottomSheet sh = new BottomSheet(a, "Sort & filter");
         sh.addClose();
@@ -45,11 +45,18 @@ final class SortSheet {
         col.add(new Label(a, "Format", Ink.T_BADGE), 20, 32, -2);
         final Rows.Chips fmt = new Rows.Chips(a, FORMATS, v[2], new Rows.Chips.OnPick() { @Override public void onPick(int i) { v[2] = i; } });
         col.add(fmt, 0);
+        final boolean paired = app.quire.eink.QuireApp.get().sync.status().paired();
+        final Rows.Chips where = paired ? new Rows.Chips(a, new String[]{"All", "On this Device"}, v[3], new Rows.Chips.OnPick() { @Override public void onPick(int i) { v[3] = i; } }) : null;
+        if (where != null) {   // Quire Sync (PRD story 12)
+            col.add(new Label(a, "Books", Ink.T_BADGE), 20, 32, -2);
+            col.add(where, 0);
+        }
         Rows.Buttons bb = new Rows.Buttons(a);
         bb.addView(Button.secondary(a, "Reset", new View.OnClickListener() {
             @Override public void onClick(View x) {
-                v[0] = LibQuery.SORT_RECENT; v[1] = LibQuery.FILTER_ALL; v[2] = LibQuery.FMT_ALL;
+                v[0] = LibQuery.SORT_RECENT; v[1] = LibQuery.FILTER_ALL; v[2] = LibQuery.FMT_ALL; v[3] = 0;
                 paint(rows, v[0]); show.select(v[1]); fmt.select(v[2]);
+                if (where != null) where.select(0);
                 Ink.refresh(sh, Ink.PARTIAL);
             }
         }));
@@ -58,8 +65,8 @@ final class SortSheet {
         sh.setContent(col);
         sh.setOnClose(new Runnable() {
             @Override public void run() {
-                if (v[0] == orig[0] && v[1] == orig[1] && v[2] == orig[2]) return;
-                st.setSort(v[0]); st.setFilter(v[1]); st.setFormatFilter(v[2]);
+                if (v[0] == orig[0] && v[1] == orig[1] && v[2] == orig[2] && v[3] == orig[3]) return;
+                st.setSort(v[0]); st.setFilter(v[1]); st.setFormatFilter(v[2]); st.setLibOnDevice(v[3] == 1);
                 a.reload(true, true);
             }
         });

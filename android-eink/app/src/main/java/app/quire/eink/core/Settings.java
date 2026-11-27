@@ -35,8 +35,12 @@ public final class Settings {
     public boolean showContinueReading() { return p.getBoolean("show_continue", true); }
     public void setShowContinueReading(boolean v) { p.edit().putBoolean("show_continue", v).apply(); }
 
+    /** Quire Sync: show only books whose file is on this Device ("On this Device" vs "All"). */
+    public boolean libOnDevice() { return p.getBoolean("lib_on_device", false); }
+    public void setLibOnDevice(boolean v) { p.edit().putBoolean("lib_on_device", v).apply(); }
+
     /** Convenience: a LibQuery with the saved sort/filter/format (collection and search are transient UI state). */
-    public LibQuery libQuery() { return new LibQuery().sort(sort()).filter(filter()).format(formatFilter()); }
+    public LibQuery libQuery() { return new LibQuery().sort(sort()).filter(filter()).format(formatFilter()).onDevice(libOnDevice()); }
 
     // ---- scanning ----
     /**

@@ -59,7 +59,8 @@ public final class BookSheet {
                 }
             });
         } else {
-            row(a, col, sh, R.drawable.ic_book, b.isStarted() ? "Resume" : "Open", new Runnable() { @Override public void run() { a.openBook(b); } });
+            row(a, col, sh, R.drawable.ic_book, !b.onDevice() ? "Download and open" : b.isStarted() ? "Resume" : "Open", new Runnable() { @Override public void run() { a.openBook(b); } });
+            syncRows(a, col, sh, b);
             row(a, col, sh, R.drawable.ic_collection, "Add to collection…", new Runnable() { @Override public void run() { CollectionsSheet.show(a, b.id); } });
             row(a, col, sh, R.drawable.ic_check, b.finished ? "Mark as unread" : "Mark as finished", new Runnable() {
                 @Override public void run() {
@@ -89,7 +90,7 @@ public final class BookSheet {
                     });
                 }
             });
-            row(a, col, sh, R.drawable.ic_trash, "Delete file…", new Runnable() {
+            if ("local".equals(b.downloadState)) row(a, col, sh, R.drawable.ic_trash, "Delete file…", new Runnable() {
                 @Override public void run() {
                     Dialogs.confirm(a, "Delete file?", "Delete ‘" + b.title + "’? The file is removed from the device. This can’t be undone.", "Delete", new Runnable() {
                         @Override public void run() {
@@ -106,6 +107,39 @@ public final class BookSheet {
         }
         sh.setContent(col);
         sh.show(a.overlays);
+    }
+
+    /** Quire Sync (PRD stories 6, 14, 18, 28): only while this Device is paired. */
+    private static void syncRows(final LibraryActivity a, Column col, BottomSheet sh, final Book b) {
+        final QuireApp app = QuireApp.get();
+        if (!app.sync.status().paired()) return;
+        if (!b.synced()) {
+            if ("queued".equals(b.uploadState)) return;
+            row(a, col, sh, R.drawable.ic_plus, "failed".equals(b.uploadState) ? "Add to Library (try again)" : "Add to Library", new Runnable() {
+                @Override public void run() { app.sync.addToLibrary(b.id); a.overlays.toast("Adding ‘" + b.title + "’ to your Library…"); }
+            });
+            return;
+        }
+        if ("downloaded".equals(b.downloadState)) {
+            row(a, col, sh, R.drawable.ic_check, b.kept ? "Don’t keep on this Device" : "Keep on this Device", new Runnable() {
+                @Override public void run() { app.sync.keepOnDevice(b.id, !b.kept); }
+            });
+            row(a, col, sh, R.drawable.ic_close, "Remove download", new Runnable() {
+                @Override public void run() { app.sync.removeDownload(b.id); a.overlays.toast("Removed the download. The book stays in your Library."); }
+            });
+        } else if (!b.onDevice()) {
+            row(a, col, sh, R.drawable.ic_check, "Keep on this Device", new Runnable() { @Override public void run() { app.sync.keepOnDevice(b.id, true); } });
+        }
+        row(a, col, sh, R.drawable.ic_trash, "Remove from Library…", new Runnable() {
+            @Override public void run() {
+                Dialogs.confirm(a, "Remove from Library?", "‘" + b.title + "’ moves to the server’s Trash on every Device. You can restore it there for 30 days.", "Remove", new Runnable() {
+                    @Override public void run() {
+                        app.sync.removeFromLibrary(b.id, false);
+                        a.overlays.toast("Moved to the Trash", "Undo", new Runnable() { @Override public void run() { app.sync.removeFromLibrary(b.id, true); } });
+                    }
+                });
+            }
+        });
     }
 
     private static void post(Runnable r) { Bg.post(r); }
@@ -150,7 +184,7 @@ public final class BookSheet {
                     .append(" · Added ").append(Fmt.day(b.addedAt));
             if (b.lastOpenedAt > 0) m.append(" · Read ").append(Fmt.when(b.lastOpenedAt));
             meta = Ink.ellipsize(m.toString(), pMeta, tw);
-            path = Txt.middle(Fmt.path(b.path), pMeta, tw);
+            path = Txt.middle(b.onDevice() ? Fmt.path(b.path) : "In your Remote Library", pMeta, tw);
             Covers cv = QuireApp.get().covers;
             if (b.coverState == 3) noCover = true;
             else if (!b.missing) cover = cv.get(b.id, cb);

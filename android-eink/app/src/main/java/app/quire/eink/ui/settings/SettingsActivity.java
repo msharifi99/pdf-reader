@@ -28,6 +28,8 @@ import app.quire.eink.core.Settings;
 import app.quire.eink.core.Worker;
 import app.quire.eink.ui.common.Bg;
 import app.quire.eink.ui.common.Column;
+import app.quire.eink.sync.SyncEngine;
+import app.quire.eink.ui.common.Dialogs;
 import app.quire.eink.ui.common.Fmt;
 import app.quire.eink.ui.kit.Button;
 import app.quire.eink.ui.kit.Ctl;
@@ -47,7 +49,7 @@ import app.quire.eink.ui.kit.TopBar;
 /**
  * Settings (DESIGN 4.12). Two pages of rows (paged with the page keys), plus sub-screens: tap zones, status line,
  * book folders and licenses. BACK on a sub-screen returns to the rows. Everything reads and writes core/Settings.
- * Extra "section": reading | library | data (page 1) or about (page 2) opens on that page.
+ * Extra "section": reading | library | data (page 1), about (page 2) or sync (page 3, Quire Sync) opens on that page.
  */
 public class SettingsActivity extends KitActivity {
     private static final int[] REFRESH = {0, 1, 2, 3, 4, 5, 6, 8, 10, 15, 20};
@@ -74,9 +76,16 @@ public class SettingsActivity extends KitActivity {
         root = new FrameLayout(this);
         root.setBackgroundColor(Ink.PAPER);
         setContentView(root);
-        String sec = BuildConfig.DEBUG ? getIntent().getStringExtra("section") : null;
-        mainPage = "about".equals(sec) ? 1 : 0;
+        String sec = getIntent().getStringExtra("section");
+        if (!BuildConfig.DEBUG && !"sync".equals(sec)) sec = null;   // the library's sync badge opens Settings › Sync
+        mainPage = "about".equals(sec) ? 1 : "sync".equals(sec) ? 2 : 0;
+        app.sync.addListener(syncListener);
         showMain(false);
+    }
+
+    @Override protected void onDestroy() {
+        super.onDestroy();
+        app.sync.removeListener(syncListener);
     }
 
     @Override protected boolean onBack() {
@@ -127,8 +136,8 @@ public class SettingsActivity extends KitActivity {
     // ---- main: two pages ----
 
     private void showMain(boolean fromSub) {
-        final View p0 = page1(), p1 = page2();
-        final View[] pages = {p0, p1};
+        final View p0 = page1(), p1 = page2(), p2 = page3();
+        final View[] pages = {p0, p1, p2};
         Pager pg = new Pager(this);
         pg.fullEvery = 5;
         pg.setBinder(new Pager.Binder() {
@@ -140,7 +149,7 @@ public class SettingsActivity extends KitActivity {
             }
         });
         pg.setGrid(1, 1, 0, 964, -1, 964);
-        pg.setCount(2);
+        pg.setCount(3);
         FrameLayout f = new FrameLayout(this);
         f.addView(pg, new FrameLayout.LayoutParams(-1, Ink.px(964)));
         PagerFooter ft = new PagerFooter(this);
@@ -284,6 +293,103 @@ public class SettingsActivity extends KitActivity {
         row(c, "Licenses", null, 4).setChevron(true)
                 .setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showLicenses(); } });
         return c;
+    }
+
+    // ---- Quire Sync (page 3) ----
+
+    private static final int[] LIMITS_MB = {0, 1024, 2048, 4096, 8192, 16384};
+    private ListRow syncRow;
+    private Button syncBtn;
+    private boolean wasPaired;
+    private final SyncEngine.Listener syncListener = new SyncEngine.Listener() {
+        @Override public void onStatus(SyncEngine.Status s) {
+            if (screen != MAIN) return;
+            if (s.paired() != wasPaired) { showMain(true); return; }   // paired or unpaired: other rows
+            if (syncRow == null) return;
+            syncRow.setSubtitle(syncText(s));
+            syncBtn.setLabel(SyncEngine.SYNCING.equals(s.state) ? "Syncing…" : "Sync now");
+        }
+    };
+
+    private static String syncText(SyncEngine.Status s) {
+        String when = s.lastSync == 0 ? "not synced yet" : "synced " + Fmt.ago(s.lastSync);
+        String pending = s.pending > 0 ? " · " + s.pending + (s.pending == 1 ? " change" : " changes") + " to send" : "";
+        switch (s.state) {
+            case "syncing": return "Syncing…" + pending;
+            case "offline": return "Offline · " + when + pending;
+            case "revoked": return s.message;
+            case "error": return "Couldn’t sync: " + s.message;
+            default: return "Up to date · " + when + pending;
+        }
+    }
+
+    private static String limitLabel(int mb) { return mb == 0 ? "No limit" : mb / 1024 + " GB"; }
+
+    private View page3() {
+        Column c = new Column(this);
+        c.add(topBar("Settings", finishClick), 0);
+        label(c, "Quire Sync", 13);
+        final SyncEngine.Status s = app.sync.status();
+        wasPaired = s.paired();
+        syncRow = null;
+        if (!s.paired()) {
+            row(c, "Pair with your Quire Server", "On the server’s web page choose “New pairing code”, then enter it here. A code works once, for 10 minutes.", 8)
+                    .setChevron(true).setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { pairDialog(null); } });
+            return c;
+        }
+        syncRow = row(c, s.deviceName == null ? "This Device" : s.deviceName, syncText(s), 8);
+        syncBtn = Button.secondary(this, "Sync now", new View.OnClickListener() { @Override public void onClick(View v) { app.sync.syncNow(); } });
+        syncRow.setTrailing(syncBtn);
+        row(c, "Server", s.serverUrl + (s.lanUrl != null ? " · at home " + s.lanUrl : ""), 4);
+
+        label(c, "Downloads", 28);
+        row(c, "Books I’m reading on another Device", "Download a book as soon as you read it somewhere else", 8).setSwitch(st.syncReadElsewhere(), new InkSwitch.OnChange() {
+            @Override public void onChange(boolean on) { st.setSyncReadElsewhere(on); }
+        });
+        row(c, "Download every book", "A copy of the whole Remote Library on this Device", 4).setSwitch(st.syncDownloadEverything(), new InkSwitch.OnChange() {
+            @Override public void onChange(boolean on) { st.setSyncDownloadEverything(on); if (on) app.sync.syncNow(); }
+        });
+        final int[] idx = {0};
+        for (int i = 0; i < LIMITS_MB.length; i++) if (LIMITS_MB[i] == st.syncStorageLimitMb()) idx[0] = i;
+        final Stepper[] lim = new Stepper[1];
+        lim[0] = new Stepper(this, limitLabel(LIMITS_MB[idx[0]]), new Stepper.OnStep() {
+            @Override public void onStep(int dir) {
+                idx[0] = Math.max(0, Math.min(LIMITS_MB.length - 1, idx[0] + dir));
+                st.setSyncStorageLimitMb(LIMITS_MB[idx[0]]);
+                lim[0].setValue(limitLabel(LIMITS_MB[idx[0]]));
+                lim[0].setLimits(idx[0] > 0, idx[0] < LIMITS_MB.length - 1);
+            }
+        });
+        lim[0].setLimits(idx[0] > 0, idx[0] < LIMITS_MB.length - 1);
+        row(c, "Storage limit", "Past it, the Downloads opened longest ago are removed. Kept books never are.", 4).setTrailing(sized(lim[0], 216, 56));
+
+        label(c, "Device", 28);
+        row(c, "Unpair", "Books whose file is here stay, with their highlights. Books only in the cloud disappear from this Device.", 8)
+                .setChevron(true).setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        Dialogs.confirm(SettingsActivity.this, "Unpair this Device?", "Everything stays on your Quire Server; pair again to get it back.", "Unpair", new Runnable() {
+                            @Override public void run() { app.sync.unpair(null); }
+                        });
+                    }
+                });
+        return c;
+    }
+
+    private void pairDialog(String[] last) {
+        String[] init = last != null ? last : new String[]{"", "", "", "Fidibook"};
+        Dialogs.input(this, "Pair with a Quire Server", new String[]{"Server address", "Address at home (optional)", "Pairing code", "Name this Device"}, init, "Pair",
+                new Dialogs.OnText() {
+                    @Override public void onText(final String[] v) {
+                        overlays.toast("Pairing…");
+                        app.sync.pair(v[0], v[1], v[2], v[3], new SyncEngine.Done() {
+                            @Override public void done(String error) {
+                                if (error == null) { overlays.toast("Paired. Syncing your library…"); return; }
+                                v[2] = "";
+                                Dialogs.message(SettingsActivity.this, "Couldn’t pair", error);
+                            }
+                        });
+                    }
+                });
     }
 
     // ---- texts ----

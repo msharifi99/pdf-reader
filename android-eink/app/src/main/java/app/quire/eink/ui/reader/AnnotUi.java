@@ -95,6 +95,16 @@ public final class AnnotUi {
         host.setBookmarked(pm != null && pm.bookmarked);
     }
 
+    /** Quire Sync changed this book's annotations: reread them, then repaint the page's marks. */
+    public void reload() {
+        final BookAnnots a = annots;
+        if (a == null) return;
+        app.quire.eink.QuireApp.get().worker.post(app.quire.eink.core.Worker.RENDER, new Runnable() { @Override public void run() {
+            a.load();
+            view.post(new Runnable() { @Override public void run() { refresh(null); } });
+        } });
+    }
+
     /** Annotations changed: recompute this page's marks, repaint region r (or nothing). */
     private void refresh(final Rect region) {
         reader.refreshOverlays(new Runnable() { @Override public void run() {

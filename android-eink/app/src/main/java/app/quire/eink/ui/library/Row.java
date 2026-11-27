@@ -39,7 +39,8 @@ final class Row extends BookView {
         float reserve = Math.max(Ink.px(120 + 8 + 48), pRight.measureText(fmt)) + Ink.px(16);
         titleW = Math.round(right - reserve - x);
         title = Txt.wrap(book.title, pTitle, titleW, 2, Layout.Alignment.ALIGN_NORMAL, 1.0f);
-        author = Ink.ellipsize(book.missing ? "File not found" : book.author, pAuthor, titleW);
+        String cl = cloud(book, true);
+        author = Ink.ellipsize(book.missing ? "File not found" : cl != null ? (book.author.isEmpty() ? cl : book.author + " · " + cl) : book.author, pAuthor, titleW);
     }
 
     @Override protected void paint(Canvas c, int w, int h, boolean inv) {
