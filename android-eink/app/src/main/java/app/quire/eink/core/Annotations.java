@@ -7,6 +7,8 @@ import android.database.sqlite.SQLiteDatabase;
 import java.util.ArrayList;
 import java.util.List;
 
+import app.quire.eink.sync.Local;
+
 /**
  * DAO over the {@code annotations} table: highlights (kind "highlight", optional note) and bookmarks (kind "bookmark").
  * Every method is synchronous; callers do writes on the worker (see annot.BookAnnots) and cheap reads anywhere.
@@ -70,7 +72,7 @@ public final class Annotations {
     /** All annotations of a book in reading order (fraction, then creation). */
     public List<Row> list(long bookId) {
         List<Row> out = new ArrayList<>();
-        Cursor c = db().rawQuery("SELECT " + COLS + " FROM annotations WHERE book_id=? ORDER BY fraction, id", new String[]{Long.toString(bookId)});
+        Cursor c = db().rawQuery("SELECT " + COLS + " FROM annotations WHERE book_id=? AND deleted=0 ORDER BY fraction, id", new String[]{Long.toString(bookId)});
         try { while (c.moveToNext()) out.add(read(c)); } finally { c.close(); }
         return out;
     }
@@ -82,7 +84,9 @@ public final class Annotations {
         v.put("book_id", r.bookId); v.put("kind", r.kind); v.put("position", r.position); v.put("end_position", r.anchor());
         v.put("text", r.text); v.put("note", r.note); v.put("style", r.style); v.put("chapter", r.chapter);
         v.put("fraction", r.fraction); v.put("created_at", r.createdAt > 0 ? r.createdAt : now); v.put("updated_at", now);
+        v.put("uuid", Local.newId());
         r.id = db().insert("annotations", null, v);
+        if (r.id > 0) Local.recordAnnotation(db(), r.id);
     }
 
     public void update(Row r) {
@@ -90,16 +94,22 @@ public final class Annotations {
         ContentValues v = new ContentValues();
         v.put("note", r.note); v.put("style", r.style); v.put("updated_at", System.currentTimeMillis());
         db().update("annotations", v, "id=?", new String[]{Long.toString(r.id)});
+        Local.recordAnnotation(db(), r.id, "note", "color");
     }
 
-    public void delete(long id) { if (id > 0) db().delete("annotations", "id=?", new String[]{Long.toString(id)}); }
+    /** Soft delete (Quire Sync: a delete has to reach the other Devices); the UI never sees deleted rows. */
+    public void delete(long id) {
+        if (id <= 0) return;
+        db().execSQL("UPDATE annotations SET deleted=1, deleted_at=?, updated_at=? WHERE id=?", new Object[]{System.currentTimeMillis(), System.currentTimeMillis(), id});
+        Local.recordAnnotation(db(), id, "deleted");
+    }
 
-    public int count(long bookId, String kind) { return (int) scalar("SELECT COUNT(*) FROM annotations WHERE book_id=? AND kind=?", Long.toString(bookId), kind); }
+    public int count(long bookId, String kind) { return (int) scalar("SELECT COUNT(*) FROM annotations WHERE book_id=? AND kind=? AND deleted=0", Long.toString(bookId), kind); }
 
     /** Books with at least one highlight, with the highlight count of each: {bookId, count}. */
     public List<long[]> booksWithHighlights() {
         List<long[]> out = new ArrayList<>();
-        Cursor c = db().rawQuery("SELECT a.book_id, COUNT(*) FROM annotations a JOIN books b ON b.id=a.book_id WHERE a.kind='highlight' GROUP BY a.book_id ORDER BY a.book_id", null);
+        Cursor c = db().rawQuery("SELECT a.book_id, COUNT(*) FROM annotations a JOIN books b ON b.id=a.book_id WHERE a.kind='highlight' AND a.deleted=0 GROUP BY a.book_id ORDER BY a.book_id", null);
         try { while (c.moveToNext()) out.add(new long[]{c.getLong(0), c.getLong(1)}); } finally { c.close(); }
         return out;
     }

@@ -23,6 +23,7 @@ public final class QuireApp extends Application {
     public Covers covers;
     public Scanner scanner;
     public app.quire.eink.core.Indexer indexer;
+    public app.quire.eink.sync.SyncEngine sync;
     /** Application.onCreate duration in ms (diagnostics). */
     public long onCreateMs;
 
@@ -39,6 +40,7 @@ public final class QuireApp extends Application {
         covers = new Covers(this, db, books, worker);
         scanner = new Scanner(db, books, settings, covers, worker.ui);
         indexer = new app.quire.eink.core.Indexer(books, worker);
+        sync = new app.quire.eink.sync.SyncEngine(this, db, books, covers, settings, worker.ui);
         registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {   // E7: index only while the app is in front
             private int started;
             @Override public void onActivityStarted(android.app.Activity a) { if (started++ == 0) indexer.setForeground(true); }
@@ -50,7 +52,7 @@ public final class QuireApp extends Application {
             @Override public void onActivityDestroyed(android.app.Activity a) {}
         });
         worker.post(Worker.COVER, new Runnable() {
-            @Override public void run() { books.warm(); covers.enqueueAll(); }   // open DB, resume missing covers
+            @Override public void run() { books.warm(); covers.enqueueAll(); worker.ui.post(new Runnable() { @Override public void run() { sync.start(); } }); }   // open DB, resume missing covers, then sync (D12: on app start)
         });
         onCreateMs = SystemClock.elapsedRealtime() - t0;
     }

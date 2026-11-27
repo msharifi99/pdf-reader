@@ -34,7 +34,8 @@ public class CoreTest {
 
     @Test public void queryBuilding() {
         List<String> args = new ArrayList<>();
-        assertEquals("b.hidden=0", new LibQuery().where(args));
+        assertEquals("b.hidden=0 AND b.trashed=0", new LibQuery().where(args));
+        assertTrue(new LibQuery().onDevice(true).where(args).contains("download_state IN ('local','downloaded')"));
         assertTrue(args.isEmpty());
         LibQuery q = new LibQuery().filter(LibQuery.FILTER_READING).format(LibQuery.FMT_OTHER).collection(7).search("50%_x");
         assertTrue(q.isFiltered());

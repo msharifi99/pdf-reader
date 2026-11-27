@@ -274,6 +274,44 @@ public final class Covers {
         }
     }
 
+    /**
+     * Quire Sync: a server cover (JPEG/PNG bytes) for a book that is only in the cloud, scaled and dithered like an
+     * extracted one. Any thread. Returns false when the image can't be decoded.
+     */
+    public boolean saveImage(long id, byte[] img) {
+        android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        android.graphics.BitmapFactory.decodeByteArray(img, 0, img.length, o);
+        if (o.outWidth <= 0 || o.outHeight <= 0) return false;
+        o.inJustDecodeBounds = false;
+        o.inSampleSize = 1;
+        while (o.outWidth / (o.inSampleSize * 2) >= W && o.outHeight / (o.inSampleSize * 2) >= H) o.inSampleSize *= 2;
+        Bitmap src = android.graphics.BitmapFactory.decodeByteArray(img, 0, img.length, o);
+        if (src == null) return false;
+        Bitmap dst = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+        try {
+            android.graphics.Canvas cv = new android.graphics.Canvas(dst);
+            cv.drawColor(0xffffffff);
+            float pw = src.getWidth(), ph = src.getHeight();
+            boolean crop = Math.abs((pw / ph) / ASPECT - 1f) <= 0.15f;
+            float s = crop ? Math.max(W / pw, H / ph) : Math.min(W / pw, H / ph);
+            float dw = pw * s, dh = ph * s;
+            cv.drawBitmap(src, null, new android.graphics.RectF((W - dw) / 2f, (H - dh) / 2f, (W + dw) / 2f, (H + dh) / 2f),
+                    new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
+            int[] px = new int[W * H];
+            dst.getPixels(px, 0, W, 0, 0, W, H);
+            byte[] gray = new byte[W * H];
+            for (int i = 0; i < px.length; i++) {
+                int p = px[i];
+                gray[i] = (byte) ((((p >> 16) & 255) * 77 + ((p >> 8) & 255) * 150 + (p & 255) * 29) >> 8);
+            }
+            quantize(gray, W, H);
+            if (!save(id, gray)) return false;
+        } finally { src.recycle(); dst.recycle(); }
+        cache.remove(id);
+        return true;
+    }
+
     private boolean save(long id, byte[] gray) {
         FileOutputStream o = null;
         try {

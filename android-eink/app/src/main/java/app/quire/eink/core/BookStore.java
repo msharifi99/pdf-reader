@@ -11,6 +11,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import app.quire.eink.sync.Local;
+
 /**
  * Library queries and writes. Everything is synchronous and cheap (indexed SQLite); call from the worker or a
  * short background job, never from the UI thread for big pages. Reads on the UI thread are fine only for single rows.
@@ -32,7 +34,7 @@ public final class BookStore {
 
     private static final String COLS = "b.id,b.path,b.format,b.title,b.author,b.size,b.added_at,b.last_opened_at," +
             "b.page_count_hint,b.cover_state,b.missing,b.hidden,p.position,p.fraction,p.finished,p.reading_seconds," +
-            "p.sec_per_fraction,p.hist_n";
+            "p.sec_per_fraction,p.hist_n,b.sync_id,b.download_state,b.upload_state,b.kept";
     private static final String FROM = " FROM books b LEFT JOIN progress p ON p.book_id=b.id";
 
     private final Db helper;
@@ -74,7 +76,8 @@ public final class BookStore {
     private static Book row(Cursor c) {
         return new Book(c.getLong(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4), c.getLong(5),
                 c.getLong(6), c.getLong(7), c.getInt(8), c.getInt(9), c.getInt(10) != 0, c.getInt(11) != 0,
-                c.getString(12), c.getFloat(13), c.getInt(14) != 0, c.getLong(15), c.getDouble(16), c.getInt(17));
+                c.getString(12), c.getFloat(13), c.getInt(14) != 0, c.getLong(15), c.getDouble(16), c.getInt(17),
+                c.getString(18), c.getString(19), c.getString(20), c.getInt(21) != 0);
     }
 
     private List<Book> queryBooks(String where, String[] args, String order, String limit) {
@@ -102,7 +105,7 @@ public final class BookStore {
 
     /** The most recently read unfinished book that is still on disk, or null. */
     public Book continueReading() {
-        List<Book> l = queryBooks("b.hidden=0 AND b.missing=0 AND b.last_opened_at>0 AND COALESCE(p.finished,0)=0 " +
+        List<Book> l = queryBooks("b.hidden=0 AND b.trashed=0 AND b.missing=0 AND b.last_opened_at>0 AND COALESCE(p.finished,0)=0 " +
                 "AND COALESCE(p.fraction,0)<1", null, "b.last_opened_at DESC", "1");
         return l.isEmpty() ? null : l.get(0);
     }
@@ -146,6 +149,7 @@ public final class BookStore {
         d.beginTransaction();
         try {
             double spf = 0; int hist = 0; float old = 0;
+            String oldStatus = Local.status(d, bookId);
             Cursor c = d.rawQuery("SELECT fraction,sec_per_fraction,hist_n FROM progress WHERE book_id=?",
                     new String[]{Long.toString(bookId)});
             try { if (c.moveToFirst()) { old = c.getFloat(0); spf = c.getDouble(1); hist = c.getInt(2); } } finally { c.close(); }
@@ -161,6 +165,8 @@ public final class BookStore {
                     "sec_per_fraction=?,hist_n=? WHERE book_id=?",
                     new Object[]{position, (double) fraction, finished ? 1 : 0, now, secs, spf, hist, bookId});
             d.execSQL("UPDATE books SET last_opened_at=? WHERE id=?", new Object[]{now, bookId});
+            Local.recordProgress(d, bookId);
+            if (!oldStatus.equals(Local.status(d, bookId))) Local.recordStatus(d, bookId);
             d.setTransactionSuccessful();
         } finally { d.endTransaction(); }
         changed();
@@ -179,6 +185,7 @@ public final class BookStore {
             d.execSQL("INSERT OR IGNORE INTO progress(book_id) VALUES(?)", new Object[]{bookId});
             d.execSQL("UPDATE progress SET finished=1,fraction=1,updated_at=? WHERE book_id=?",
                     new Object[]{System.currentTimeMillis(), bookId});
+            Local.recordStatus(d, bookId);
         } else resetProgress(bookId);
         changed();
     }
@@ -188,6 +195,11 @@ public final class BookStore {
         SQLiteDatabase d = db();
         d.execSQL("DELETE FROM progress WHERE book_id=?", new Object[]{bookId});
         d.execSQL("UPDATE books SET last_opened_at=0 WHERE id=?", new Object[]{bookId});
+        if (Local.bookSyncId(d, bookId) != null) {
+            d.execSQL("INSERT OR IGNORE INTO progress(book_id, updated_at) VALUES(?, ?)", new Object[]{bookId, System.currentTimeMillis()});
+            Local.recordProgress(d, bookId);   // back to the start on every Device
+            Local.recordStatus(d, bookId);
+        }
         changed();
     }
 
@@ -201,6 +213,7 @@ public final class BookStore {
     /** User edit: scans and metadata extraction never overwrite it afterwards. */
     public void setTitleAuthor(long bookId, String title, String author) {
         db().execSQL("UPDATE books SET title=?,author=?,title_user=1 WHERE id=?", new Object[]{title, author, bookId});
+        Local.recordTitleAuthor(db(), bookId);
         changed();
     }
 
@@ -238,7 +251,7 @@ public final class BookStore {
     public List<BookCollection> collections() {
         List<BookCollection> out = new ArrayList<>();
         Cursor c = db().rawQuery("SELECT c.id,c.name,(SELECT COUNT(*) FROM collection_books cb JOIN books b ON b.id=cb.book_id " +
-                "WHERE cb.collection_id=c.id AND b.hidden=0) FROM collections c ORDER BY c.name COLLATE LOCALIZED", null);
+                "WHERE cb.collection_id=c.id AND b.hidden=0 AND b.trashed=0) FROM collections c ORDER BY c.name COLLATE LOCALIZED", null);
         try { while (c.moveToNext()) out.add(new BookCollection(c.getLong(0), c.getString(1), c.getInt(2))); } finally { c.close(); }
         return out;
     }
@@ -247,8 +260,10 @@ public final class BookStore {
     public long createCollection(String name) {
         name = name.trim();
         ContentValues v = new ContentValues();
-        v.put("name", name); v.put("created_at", System.currentTimeMillis());
+        String uuid = Local.newId();
+        v.put("name", name); v.put("created_at", System.currentTimeMillis()); v.put("uuid", uuid);
         long id = db().insertWithOnConflict("collections", null, v, SQLiteDatabase.CONFLICT_IGNORE);
+        if (id >= 0) Local.recordCollection(db(), uuid, name, false);
         if (id < 0) {
             Cursor c = db().rawQuery("SELECT id FROM collections WHERE name=?", new String[]{name});
             try { if (c.moveToFirst()) id = c.getLong(0); } finally { c.close(); }
@@ -262,22 +277,26 @@ public final class BookStore {
         try {
             db().execSQL("UPDATE collections SET name=? WHERE id=?", new Object[]{name.trim(), id});
         } catch (SQLiteException e) { return false; }
+        Local.recordCollection(db(), Local.collectionUuid(db(), id), name.trim(), false);
         changed();
         return true;
     }
 
     public void deleteCollection(long id) {
+        Local.recordCollection(db(), Local.collectionUuid(db(), id), null, true);
         db().execSQL("DELETE FROM collections WHERE id=?", new Object[]{id});
         changed();
     }
 
     public void addToCollection(long collectionId, long bookId) {
         db().execSQL("INSERT OR IGNORE INTO collection_books(collection_id,book_id) VALUES(?,?)", new Object[]{collectionId, bookId});
+        Local.recordMembership(db(), collectionId, bookId, true);
         changed();
     }
 
     public void removeFromCollection(long collectionId, long bookId) {
         db().execSQL("DELETE FROM collection_books WHERE collection_id=? AND book_id=?", new Object[]{collectionId, bookId});
+        Local.recordMembership(db(), collectionId, bookId, false);
         changed();
     }
 

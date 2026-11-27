@@ -61,6 +61,17 @@ public final class Settings {
     public long lastScanAt() { return p.getLong("last_scan", 0); }
     public void setLastScanAt(long ms) { p.edit().putLong("last_scan", ms).apply(); }
 
+    // ---- Quire Sync (Settings › Sync) ----
+    /** Keep a copy of every Synced Book here. Off on e-ink (PRD story 19). */
+    public boolean syncDownloadEverything() { return p.getBoolean("sync_all", false); }
+    public void setSyncDownloadEverything(boolean v) { p.edit().putBoolean("sync_all", v).apply(); }
+    /** Download a book as soon as I read it on another Device (story 16, on by default). */
+    public boolean syncReadElsewhere() { return p.getBoolean("sync_elsewhere", true); }
+    public void setSyncReadElsewhere(boolean v) { p.edit().putBoolean("sync_elsewhere", v).apply(); }
+    /** Storage limit for Downloads in MB, 0 = none (story 17). */
+    public int syncStorageLimitMb() { return p.getInt("sync_limit_mb", 0); }
+    public void setSyncStorageLimitMb(int v) { p.edit().putInt("sync_limit_mb", v).apply(); }
+
     // ---- reading behaviour ----
     /** Full refresh every N page turns; 0 = never. Allowed: 0,1,2,3,4,5,6,8,10,15,20. */
     public int refreshEvery() { return p.getInt("refresh_every", 6); }

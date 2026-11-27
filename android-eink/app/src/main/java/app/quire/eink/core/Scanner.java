@@ -112,7 +112,8 @@ public final class Scanner {
         // 2. compare with the DB
         SQLiteDatabase d = helper.getWritableDatabase();
         Map<String, Known> known = new HashMap<>();
-        Cursor c = d.rawQuery("SELECT id,path,size,mtime,missing,fingerprint FROM books", null);
+        // Only books whose file is mine: cloud-only Synced Books and Quire's Downloads (/sdcard/Quire/Library) aren't scanned.
+        Cursor c = d.rawQuery("SELECT id,path,size,mtime,missing,fingerprint FROM books WHERE download_state='local'", null);
         try {
             while (c.moveToNext()) {
                 Known k = new Known();
@@ -160,6 +161,7 @@ public final class Scanner {
                     r.moved++;
                     continue;
                 }
+                if (linkSynced(d, path, fp, f)) { r.moved++; continue; }
                 String[] ta = Names.parse(f.f.getName());
                 ContentValues v = new ContentValues();
                 v.put("path", path); v.put("fingerprint", fp); v.put("format", Names.extension(path));
@@ -192,6 +194,7 @@ public final class Scanner {
             String name = f.getName();
             if (name.startsWith(".")) continue;
             if (f.isDirectory()) {
+                if (f.getPath().endsWith("/Quire/Library")) continue;   // Quire's own Downloads
                 if (recursive && depth < MAX_DEPTH && !name.equals("Android") && !name.equals("LOST.DIR"))
                     walk(f, true, depth + 1, out, seenDirs);
             } else if (FORMATS.contains(Names.extension(name)) && !out.containsKey(f.getPath())) {
@@ -199,6 +202,27 @@ public final class Scanner {
                 foundSoFar = out.size();
             }
         }
+    }
+
+    /**
+     * A new file that is the same as a Synced Book only in the cloud here (same format and size, then SHA-256): it
+     * becomes that book's file instead of a duplicate Local Book (PRD "Watched-folder scans must recognize Synced Books").
+     */
+    private static boolean linkSynced(SQLiteDatabase d, String path, String fp, Found f) {
+        Cursor c = d.rawQuery("SELECT id, sha256 FROM books WHERE download_state IN ('cloud','queued') AND sha256 IS NOT NULL AND size=? AND format=?",
+                new String[]{Long.toString(f.size), Names.extension(path)});
+        List<Object[]> cands = new ArrayList<>();
+        try { while (c.moveToNext()) cands.add(new Object[]{c.getLong(0), c.getString(1)}); } finally { c.close(); }
+        if (cands.isEmpty()) return false;
+        String sha;
+        try { sha = app.quire.eink.sync.SyncEngine.sha256(f.f); } catch (java.io.IOException e) { return false; }
+        for (Object[] k : cands) {
+            if (!sha.equals(k[1])) continue;
+            d.execSQL("UPDATE books SET path=?, fingerprint=?, size=?, mtime=?, download_state='local', owned_file=1, missing=0, cover_state=0 WHERE id=?",
+                    new Object[]{path, fp, f.size, f.mtime, k[0]});
+            return true;
+        }
+        return false;
     }
 
     /** Cheap identity: MD5 of size + first 64 KB + last 64 KB (not the whole file). "" if unreadable. */

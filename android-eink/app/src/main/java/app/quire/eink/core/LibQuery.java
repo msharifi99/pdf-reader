@@ -12,6 +12,7 @@ public final class LibQuery {
     public long collectionId = 0;      // 0 = all books
     public String search = "";         // title/author substring (LIKE)
     public int offset = 0, limit = 12; // limit <= 0 = no limit
+    public boolean onDevice = false;   // Quire Sync: only books whose file is here
 
     public LibQuery sort(int v) { sort = v; return this; }
     public LibQuery filter(int v) { filter = v; return this; }
@@ -19,15 +20,17 @@ public final class LibQuery {
     public LibQuery collection(long v) { collectionId = v; return this; }
     public LibQuery search(String v) { search = v == null ? "" : v.trim(); return this; }
     public LibQuery page(int offset, int limit) { this.offset = offset; this.limit = limit; return this; }
+    public LibQuery onDevice(boolean v) { onDevice = v; return this; }
 
     /** True when the library UI should hide the "continue reading" hero (any filter, collection or search active). */
     public boolean isFiltered() {
-        return filter != FILTER_ALL || format != FMT_ALL || collectionId != 0 || search.length() > 0;
+        return filter != FILTER_ALL || format != FMT_ALL || collectionId != 0 || search.length() > 0 || onDevice;
     }
 
     /** WHERE clause body (always starts with hidden=0); appends bind args. Tables: books b LEFT JOIN progress p. */
     public String where(List<String> args) {
-        StringBuilder w = new StringBuilder("b.hidden=0");
+        StringBuilder w = new StringBuilder("b.hidden=0 AND b.trashed=0");   // Synced Books in the server Trash never show
+        if (onDevice) w.append(" AND b.download_state IN ('local','downloaded')");
         if (filter == FILTER_UNREAD) w.append(" AND COALESCE(p.finished,0)=0 AND COALESCE(p.fraction,0)=0");
         else if (filter == FILTER_READING) w.append(" AND COALESCE(p.finished,0)=0 AND COALESCE(p.fraction,0)>0");
         else if (filter == FILTER_FINISHED) w.append(" AND p.finished=1");
