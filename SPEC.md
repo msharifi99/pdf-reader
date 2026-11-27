@@ -15,6 +15,15 @@
 - **Theme**: a named colour scheme (Dark, Solarized Light and others).
 - **Typography Profile**: the text settings applied to reflowable Books, either global or overridden per Book.
 - **Page Tint**: how a fixed-layout page (a PDF or comic page) is recoloured to match the Theme.
+- **Quire Server**: the one self-hosted server (on the home lab) that holds the Synced Library. Devices only talk to it, never to each other.
+- **Device**: one paired install of Quire (the desktop app on a PC, the e-ink app, later a phone). Each Device has its own name and its own revocable access.
+- **Synced Library**: the set of Books held on the Quire Server and visible on every Device.
+- **Synced Book**: a Book in the Synced Library. Its file, metadata, Progress and Annotations are shared by all Devices.
+- **Local Book**: a Book that exists only on one Device (from its watched or scanned folders) and was never added to the Synced Library.
+- **Download**: a Synced Book's file stored on a Device so it opens offline. A Synced Book can be listed on a Device without being downloaded.
+- **Kept**: a Download the Device must not evict to free space. A Book can be Kept on its own or through a collection marked "Keep offline".
+- **Pairing**: linking a Device to the Quire Server with a one-time code.
+- **Portable Position**: a Locator that any Engine can resolve: a page for fixed layouts, or a chapter plus a short quote for reflowable Books, plus the fraction through the Book.
 
 ## Problem Statement
 
@@ -292,7 +301,7 @@ If a stored anchor no longer resolves, for example because the publisher changed
 - DRM-protected books (Kindle KFX, Adobe ADEPT).
 - Reading statistics, streaks and goals (only the reading speed used for "time left" is tracked).
 - Writing annotations into the PDF or EPUB files, and importing annotations from other apps.
-- Cloud sync, accounts, and mobile or macOS builds.
+- Cloud sync, accounts, and mobile or macOS builds. (Self-hosted sync is now planned separately: see [docs/sync/PRD.md](docs/sync/PRD.md).)
 - Tabs within a window.
 - Editing PDFs (merging, page reordering, form filling that saves to the file, signing).
 - Auto-update, code signing and Microsoft Store distribution.
