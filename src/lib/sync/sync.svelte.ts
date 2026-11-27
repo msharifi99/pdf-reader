@@ -5,7 +5,7 @@
  */
 import type { Book, SyncStatus } from '../core/bindings';
 import { core, coreEvents } from '../core/core';
-import { commands } from '../commands';
+import { commands, defineCommand } from '../commands';
 import type { Locator } from '../engines/types';
 import { dismiss, toast } from '../ui';
 
@@ -71,6 +71,17 @@ export function installSync(): void {
       action: before ? { label: 'Undo', run: () => void r.jump(before) } : undefined,
     });
   });
+  // Not paired yet: the command leads to where pairing happens instead of doing nothing.
+  commands.register(
+    defineCommand('app.syncNow', async () => {
+      if (!paired()) return openSyncSettings();
+      try {
+        await core.syncNow();
+      } catch (err) {
+        toast(`Couldn’t sync. ${String((err as { message?: string })?.message ?? '')}`, { kind: 'error' });
+      }
+    }),
+  );
   // Coming back to the window is a good moment to catch up (D12).
   window.addEventListener('focus', () => {
     if (paired()) void core.syncNow().catch(() => {});

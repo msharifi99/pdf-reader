@@ -99,6 +99,7 @@ export const COMMAND_TABLE: readonly CommandMeta[] = [
   m('app.undo', 'Undo', 'App', G),
   m('app.redo', 'Redo', 'App', G),
   m('app.newWindow', 'Open in new window', 'App', G),
+  m('app.syncNow', 'Sync now', 'App', G, { keywords: ['remote library', 'quire server', 'refresh'] }),
   // Appearance
   m('theme.next', 'Next theme', 'Appearance', G, { keywords: ['dark', 'light', 'colour'] }),
   // Library
