@@ -22,7 +22,7 @@ pub const MAX_FILE: u64 = 16 * 1024 * 1024 * 1024;
 const UPLOAD_TTL_MS: u64 = 7 * 86_400_000;
 pub const TRASH_MS: u64 = 30 * 86_400_000;
 
-fn upload_path(s: &Shared, id: &str) -> std::path::PathBuf {
+pub(crate) fn upload_path(s: &Shared, id: &str) -> std::path::PathBuf {
     s.cfg.data.join("files/.uploads").join(id)
 }
 
@@ -84,8 +84,14 @@ pub async fn start(State(s): State<Shared>, dev: DeviceAuth, Json(req): Json<Upl
 }
 
 pub async fn chunk(State(s): State<Shared>, dev: DeviceAuth, Path((id, n)): Path<(String, u64)>, body: Bytes) -> Result<StatusCode, Error> {
+    write_chunk(&s, dev.user, id, n, body).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Store chunk `n` of upload `id` (any chunk may be re-sent). Shared by the API and the web UI.
+pub(crate) async fn write_chunk(s: &Shared, user: String, id: String, n: u64, body: Bytes) -> Result<(), Error> {
     check_upload_id(&id)?;
-    let (uid, user) = (id.clone(), dev.user.clone());
+    let uid = id.clone();
     let size: u64 = s
         .db(move |c| Ok(c.query_row("SELECT size FROM uploads WHERE id = ?1 AND user_id = ?2", params![uid, user], |r| r.get::<_, i64>(0)).optional()?))
         .await?
@@ -97,7 +103,7 @@ pub async fn chunk(State(s): State<Shared>, dev: DeviceAuth, Path((id, n)): Path
     if body.len() as u64 != expect {
         return Err(Error::bad("bad_chunk", format!("Chunk {n} must be {expect} bytes, got {}.", body.len())));
     }
-    let path = upload_path(&s, &id);
+    let path = upload_path(s, &id);
     tokio::task::spawn_blocking(move || -> std::io::Result<()> {
         let mut f = std::fs::OpenOptions::new().write(true).open(path)?;
         f.seek(SeekFrom::Start(n * CHUNK_SIZE))?;
@@ -116,8 +122,7 @@ pub async fn chunk(State(s): State<Shared>, dev: DeviceAuth, Path((id, n)): Path
         c.execute("UPDATE uploads SET received = ?1 WHERE id = ?2", params![serde_json::to_string(&got).expect("json"), id])?;
         Ok(())
     })
-    .await?;
-    Ok(StatusCode::NO_CONTENT)
+    .await
 }
 
 struct Pending {
@@ -153,12 +158,19 @@ fn hash_file(path: &std::path::Path) -> std::io::Result<(String, u64, Vec<u8>, V
 }
 
 pub async fn complete(State(s): State<Shared>, dev: DeviceAuth, Path(id): Path<String>) -> Result<Json<UploadDone>, Error> {
+    Ok(Json(UploadDone { book_id: finish(&s, dev.user, id).await? }))
+}
+
+/// Check the received file and create the book (or link to the one with the same SHA-256). An upload started
+/// from the web UI declares no hash (browsers can't hash a large file incrementally), so only its size is checked.
+pub(crate) async fn finish(s: &Shared, user: String, id: String) -> Result<String, Error> {
     check_upload_id(&id)?;
-    let owner = dev.user.clone();
-    let (uid, user) = (id.clone(), dev.user.clone());
+    let owner = user.clone();
+    let uid = id.clone();
+    let u = user.clone();
     let p: Pending = s
         .db(move |c| {
-            Ok(c.query_row("SELECT sha256, size, metadata, received, device_id FROM uploads WHERE id = ?1 AND user_id = ?2", params![uid, user], |r| {
+            Ok(c.query_row("SELECT sha256, size, metadata, received, device_id FROM uploads WHERE id = ?1 AND user_id = ?2", params![uid, u], |r| {
                 Ok(Pending {
                     sha256: r.get(0)?,
                     size: r.get::<_, i64>(1)? as u64,
@@ -175,7 +187,7 @@ pub async fn complete(State(s): State<Shared>, dev: DeviceAuth, Path(id): Path<S
     if !missing.is_empty() {
         return Err(Error(StatusCode::CONFLICT, "incomplete", format!("Missing chunks {missing:?}.")));
     }
-    let tmp = upload_path(&s, &id);
+    let tmp = upload_path(s, &id);
     let t = tmp.clone();
     let (sha, len, head, tail) = tokio::task::spawn_blocking(move || hash_file(&t)).await.map_err(|e| Error::internal(e.to_string()))??;
     let fail = |e: Error| {
@@ -186,7 +198,7 @@ pub async fn complete(State(s): State<Shared>, dev: DeviceAuth, Path(id): Path<S
             Err(e)
         }
     };
-    if sha != p.sha256 || len != p.size {
+    if (!p.sha256.is_empty() && sha != p.sha256) || len != p.size {
         return fail(Error(StatusCode::UNPROCESSABLE_ENTITY, "hash_mismatch", "The received file does not match the declared SHA-256 and size; upload it again.".into())).await;
     }
     let Some(format) = sniff::format(&head, &tail) else {
@@ -202,7 +214,7 @@ pub async fn complete(State(s): State<Shared>, dev: DeviceAuth, Path(id): Path<S
     let book_id = s
         .db(move |c| {
             let tx = c.transaction()?;
-            if let Some(existing) = live_book(&tx, &dev.user, &sha)? {
+            if let Some(existing) = live_book(&tx, &user, &sha)? {
                 tx.execute("DELETE FROM uploads WHERE id = ?1", params![id])?;
                 tx.commit()?;
                 return Ok(existing);
@@ -225,7 +237,7 @@ pub async fn complete(State(s): State<Shared>, dev: DeviceAuth, Path(id): Path<S
                 }
             }
             let mut clock = db::load_clock(&tx)?;
-            server_write(&mut SqlStore { c: &tx, user: &dev.user }, &mut clock, now, BOOK, &book_id, &vals)?;
+            server_write(&mut SqlStore { c: &tx, user: &user }, &mut clock, now, BOOK, &book_id, &vals)?;
             db::save_clock(&tx, &clock)?;
             tx.execute("DELETE FROM uploads WHERE id = ?1", params![id])?;
             tx.commit()?;
@@ -233,13 +245,17 @@ pub async fn complete(State(s): State<Shared>, dev: DeviceAuth, Path(id): Path<S
         })
         .await?;
     s.changed(&owner);
-    Ok(Json(UploadDone { book_id }))
+    Ok(book_id)
 }
 
 /// `GET /api/v1/books/{id}/file`, with `Range` support so interrupted downloads resume.
 pub async fn download(State(s): State<Shared>, dev: DeviceAuth, Path(id): Path<String>, req: Request) -> Result<Response, Error> {
+    serve_file(&s, dev.user, id, req).await
+}
+
+pub(crate) async fn serve_file(s: &Shared, user: String, id: String, req: Request) -> Result<Response, Error> {
     let sha: String = s
-        .db(move |c| Ok(c.query_row("SELECT sha256 FROM books WHERE user_id = ?1 AND id = ?2 AND coalesce(purged, 0) = 0", params![dev.user, id], |r| r.get(0)).optional()?))
+        .db(move |c| Ok(c.query_row("SELECT sha256 FROM books WHERE user_id = ?1 AND id = ?2 AND coalesce(purged, 0) = 0", params![user, id], |r| r.get(0)).optional()?))
         .await?
         .ok_or_else(Error::not_found)?;
     let res = tower_http::services::ServeFile::new(s.file_path(&sha)).oneshot(req).await.unwrap_or_else(|e| match e {});
@@ -263,10 +279,15 @@ fn book_cover_rev(c: &rusqlite::Connection, user: &str, id: &str) -> Result<Opti
 
 /// `GET /api/v1/books/{id}/cover?rev=`: immutable per revision.
 pub async fn cover(State(s): State<Shared>, dev: DeviceAuth, Path(id): Path<String>, Query(q): Query<Rev>) -> Result<Response, Error> {
+    get_cover(&s, dev.user, id, q.rev).await
+}
+
+pub(crate) async fn get_cover(s: &Shared, user: String, id: String, rev: Option<i64>) -> Result<Response, Error> {
+    let q = Rev { rev };
     let bid = id.clone();
-    let cur = s.db(move |c| book_cover_rev(c, &dev.user, &bid)).await?;
+    let cur = s.db(move |c| book_cover_rev(c, &user, &bid)).await?;
     let rev = q.rev.or(cur).ok_or_else(Error::not_found)?;
-    let bytes = tokio::fs::read(cover_path(&s, &id, rev)).await.map_err(|_| Error::not_found())?;
+    let bytes = tokio::fs::read(cover_path(s, &id, rev)).await.map_err(|_| Error::not_found())?;
     let mime = sniff::image(&bytes).unwrap_or("application/octet-stream");
     let cache = if q.rev.is_some() { "private, max-age=31536000, immutable" } else { "no-cache" };
     Ok(([(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, cache)], bytes).into_response())
@@ -274,26 +295,30 @@ pub async fn cover(State(s): State<Shared>, dev: DeviceAuth, Path(id): Path<Stri
 
 /// `PUT /api/v1/books/{id}/cover`: an edited cover (PNG, JPEG, GIF, WebP or AVIF bytes).
 pub async fn put_cover(State(s): State<Shared>, dev: DeviceAuth, Path(id): Path<String>, body: Bytes) -> Result<Json<Value>, Error> {
+    Ok(Json(serde_json::json!({ "cover_rev": set_cover(&s, dev.user, id, body).await? })))
+}
+
+pub(crate) async fn set_cover(s: &Shared, user: String, id: String, body: Bytes) -> Result<i64, Error> {
     if sniff::image(&body).is_none() {
         return Err(Error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "unsupported_format", "Covers must be PNG, JPEG, GIF, WebP or AVIF.".into()));
     }
-    let owner = dev.user.clone();
-    let (bid, user) = (id.clone(), dev.user.clone());
-    let rev = s.db(move |c| book_cover_rev(c, &user, &bid)).await?.unwrap_or(0) + 1;
-    tokio::fs::write(cover_path(&s, &id, rev), &body).await?;
+    let owner = user.clone();
+    let (bid, u) = (id.clone(), user.clone());
+    let rev = s.db(move |c| book_cover_rev(c, &u, &bid)).await?.unwrap_or(0) + 1;
+    tokio::fs::write(cover_path(s, &id, rev), &body).await?;
     let bid = id.clone();
     s.db(move |c| {
         let tx = c.transaction()?;
         let mut clock = db::load_clock(&tx)?;
-        server_write(&mut SqlStore { c: &tx, user: &dev.user }, &mut clock, now_ms(), BOOK, &bid, &[("cover_rev", rev.into())])?;
+        server_write(&mut SqlStore { c: &tx, user: &user }, &mut clock, now_ms(), BOOK, &bid, &[("cover_rev", rev.into())])?;
         db::save_clock(&tx, &clock)?;
         tx.commit()?;
         Ok(())
     })
     .await?;
     s.changed(&owner);
-    let _ = tokio::fs::remove_file(cover_path(&s, &id, rev - 1)).await;
-    Ok(Json(serde_json::json!({ "cover_rev": rev })))
+    let _ = tokio::fs::remove_file(cover_path(s, &id, rev - 1)).await;
+    Ok(rev)
 }
 
 /// Purge Books trashed more than 30 days before `now` (by the HLC of their delete), drop stale uploads and

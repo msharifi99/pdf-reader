@@ -40,7 +40,8 @@ fn migrate(c: &Connection) -> rusqlite::Result<()> {
             field TEXT NOT NULL, value TEXT, hlc TEXT NOT NULL, device_id TEXT NOT NULL, winner_value TEXT, winner_hlc TEXT NOT NULL);
          CREATE TABLE IF NOT EXISTS uploads(id TEXT PRIMARY KEY, user_id TEXT NOT NULL, device_id TEXT NOT NULL, sha256 TEXT NOT NULL,
             size INTEGER NOT NULL, metadata TEXT NOT NULL, received TEXT NOT NULL DEFAULT '[]', expires_at INTEGER NOT NULL);
-         CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);",
+         CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+         CREATE TABLE IF NOT EXISTS device_downloads(device_id TEXT NOT NULL, book_id TEXT NOT NULL, PRIMARY KEY(device_id, book_id));",
     )?;
     for e in ENTITIES {
         c.execute_batch(&format!(

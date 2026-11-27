@@ -1,9 +1,10 @@
-//! Minimal web UI (phase 1): sign in, create a pairing code, and list, rename or revoke Devices.
+//! Web UI shell: sign in, the page frame and nav, and Devices (create a pairing code, list, rename or revoke).
+//! The Library, Trash, Collections and Conflicts pages live in `library.rs`.
 //! Cloudflare Access guards it on the public hostname; the admin token guards it everywhere (incl. the LAN).
 //! `web_user` is the one auth interface, so OIDC can replace the token later.
 
 use crate::{client_ip, lock, now_ms, random_hex, sha256_hex, Error, Shared};
-use axum::extract::{ConnectInfo, Form, Path, State};
+use axum::extract::{ConnectInfo, Form, Path, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
@@ -22,6 +23,7 @@ const CODE_ALPHABET: &[u8] = b"ABCDEFGHJKMNPQRSTVWXYZ23456789";
 pub fn routes() -> Router<Shared> {
     Router::new()
         .route("/", get(home))
+        .route("/devices", get(devices))
         .route("/login", post(login))
         .route("/logout", post(logout))
         .route("/pairing-codes", post(new_code))
@@ -39,7 +41,7 @@ pub fn web_user(s: &Shared, headers: &HeaderMap) -> Option<&'static str> {
     sessions.contains_key(&sha256_hex(sid.as_bytes())).then_some(crate::db::USER)
 }
 
-fn esc(s: &str) -> String {
+pub(crate) fn esc(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&#39;")
 }
 
@@ -51,13 +53,39 @@ fn page(body: &str) -> Html<String> {
 @media (prefers-color-scheme:dark){{:root{{--bg:#191816;--fg:#ece8e1;--muted:#9d978d;--line:#34312c;--accent:#e0a47e}}}}
 body{{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}}main{{max-width:760px;margin:0 auto;padding:24px 16px}}
 h1{{font-size:22px;margin:0 0 16px}}table{{width:100%;border-collapse:collapse}}td,th{{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}}
-th{{color:var(--muted);font-weight:500;font-size:13px}}.muted{{color:var(--muted)}}.code{{font:600 40px/1.2 ui-monospace,monospace;letter-spacing:4px;margin:8px 0}}
+th{{color:var(--muted);font-weight:500;font-size:13px}}h2{{font-size:17px;margin:28px 0 10px}}a{{color:var(--accent)}}.small{{font-size:13px}}
+nav{{display:flex;gap:4px 16px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:20px}}nav a{{text-decoration:none;color:var(--muted)}}nav a.on{{color:var(--fg);font-weight:600}}nav form{{margin-left:auto}}
+.head{{justify-content:space-between}}.grid{{list-style:none;padding:0;margin:16px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:20px 16px}}
+.grid a{{display:flex;flex-direction:column;gap:2px;text-decoration:none;color:inherit}}.grid b{{font-weight:600;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}}
+.cover{{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:4px;background:var(--line);margin-bottom:6px}}.cover.big{{width:160px;flex:none}}
+.blank{{display:flex;flex-direction:column;justify-content:space-between;padding:10px;box-sizing:border-box;font:600 14px/1.3 Georgia,serif;overflow:hidden}}.blank small{{color:var(--muted);font:12px system-ui}}
+.book{{display:flex;gap:20px;align-items:flex-start}}.book h1{{margin-bottom:4px}}@media (max-width:560px){{.book{{flex-direction:column}}}}
+.drop{{border:1.5px dashed var(--line);border-radius:8px;padding:14px;margin:16px 0;color:var(--muted)}}.drop.on{{border-color:var(--accent);color:var(--fg)}}
+.link{{color:var(--accent);cursor:pointer}}.btn{{background:var(--accent);color:var(--bg);border-radius:6px;padding:6px 12px;text-decoration:none}}
+.chip{{border:1px solid var(--line);border-radius:16px;padding:3px 10px}}.fields{{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}}.fields label{{display:flex;flex-direction:column;font-size:13px;color:var(--muted)}}
+.fields input,.fields select{{color:var(--fg);font-size:16px}}@media (max-width:560px){{.fields{{grid-template-columns:1fr}}}}
+.ann{{border-bottom:1px solid var(--line);padding:10px 0}}blockquote{{margin:0 0 4px;padding:2px 0 2px 12px;border-left:3px solid #e6c34a;font-family:Georgia,serif}}
+.hl-green{{border-color:#6bbf6b}}.hl-blue{{border-color:#5b9bd5}}.hl-pink{{border-color:#e27ba5}}.hl-purple{{border-color:#a07cd8}}.hl-orange{{border-color:#e8964a}}.hl-red{{border-color:#d9534f}}
+button.danger{{background:#c0392b;color:#fff}}select{{font:inherit;background:transparent;color:inherit;border:1px solid var(--line);border-radius:6px;padding:5px 8px}}select option{{background:var(--bg)}}.muted{{color:var(--muted)}}.code{{font:600 40px/1.2 ui-monospace,monospace;letter-spacing:4px;margin:8px 0}}
 button,input{{font:inherit}}button{{background:var(--accent);color:var(--bg);border:0;border-radius:6px;padding:6px 12px;cursor:pointer}}
 button.plain{{background:none;color:var(--accent);padding:4px 6px}}input{{background:transparent;color:inherit;border:1px solid var(--line);border-radius:6px;padding:5px 8px}}
 form{{display:inline}}.row{{display:flex;gap:8px;align-items:center;flex-wrap:wrap}}.box{{border:1px solid var(--line);border-radius:8px;padding:16px;margin:16px 0}}
 .err{{color:#c0392b}}@media (max-width:560px){{.hide-sm{{display:none}}}}
 </style></head><body><main>{body}</main>
 <script>document.querySelectorAll('time[data-ms]').forEach(t=>{{const m=+t.dataset.ms;if(m)t.textContent=new Date(m).toLocaleString()}})</script></body></html>"#
+    ))
+}
+
+/// A signed-in page: the nav, with `active` (library, collections, trash, conflicts or devices) marked.
+pub(crate) fn shell(active: &str, body: &str) -> Html<String> {
+    let link = |key: &str, href: &str, label: &str| format!(r#"<a href="{href}"{}>{label}</a>"#, if key == active { r#" class="on" aria-current="page""# } else { "" });
+    page(&format!(
+        r#"<nav>{}{}{}{}{}<form method="post" action="/logout"><button class="plain">Sign out</button></form></nav>{body}"#,
+        link("library", "/", "Library"),
+        link("collections", "/collections", "Collections"),
+        link("trash", "/trash", "Trash"),
+        link("conflicts", "/conflicts", "Conflict log"),
+        link("devices", "/devices", "Devices"),
     ))
 }
 
@@ -69,15 +97,18 @@ fn login_page(err: &str) -> Html<String> {
 }
 
 async fn devices_page(s: &Shared, code: Option<String>) -> Result<Html<String>, Error> {
-    type Row = (String, String, String, i64, Option<i64>, Option<i64>);
+    type Row = (String, String, String, i64, Option<i64>, Option<i64>, i64, Option<i64>);
     let rows: Vec<Row> = s
         .db(|c| {
-            Ok(c.prepare("SELECT id, name, kind, created_at, last_seen_at, revoked_at FROM devices WHERE user_id = ?1 ORDER BY revoked_at IS NOT NULL, created_at")?
-                .query_map(params![crate::db::USER], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?
+            Ok(c.prepare("SELECT id, name, kind, created_at, last_seen_at, revoked_at,
+                (SELECT count(*) FROM device_downloads d JOIN books b ON b.user_id = devices.user_id AND b.id = d.book_id AND coalesce(b.purged, 0) = 0 WHERE d.device_id = devices.id),
+                (SELECT sum(b.size) FROM device_downloads d JOIN books b ON b.user_id = devices.user_id AND b.id = d.book_id AND coalesce(b.purged, 0) = 0 WHERE d.device_id = devices.id)
+             FROM devices WHERE user_id = ?1 AND kind != 'webui' ORDER BY revoked_at IS NOT NULL, created_at")?
+                .query_map(params![crate::db::USER], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?)))?
                 .collect::<Result<_, _>>()?)
         })
         .await?;
-    let mut body = String::from(r#"<div class="row" style="justify-content:space-between"><h1>Devices</h1><form method="post" action="/logout"><button class="plain">Sign out</button></form></div>"#);
+    let mut body = String::from("<h1>Devices</h1>");
     body += &match code {
         Some(c) => format!(
             r#"<div class="box"><div class="muted">Pairing code, valid for 10 minutes and one Device:</div><div class="code">{}-{}</div><div class="muted">On the Device, open Settings › Sync and enter this server's address and the code.</div></div>"#,
@@ -89,8 +120,9 @@ async fn devices_page(s: &Shared, code: Option<String>) -> Result<Html<String>, 
     if rows.is_empty() {
         body += r#"<p class="muted">No Devices yet.</p>"#;
     } else {
-        body += r#"<table><tr><th>Name</th><th class="hide-sm">Kind</th><th class="hide-sm">Paired</th><th>Last synced</th><th></th></tr>"#;
-        for (id, name, kind, created, seen, revoked) in rows {
+        body += r#"<table><tr><th>Name</th><th class="hide-sm">Kind</th><th class="hide-sm">Paired</th><th>Last synced</th><th>Downloaded</th><th></th></tr>"#;
+        for (id, name, kind, created, seen, revoked, n, bytes) in rows {
+            let downloaded = if n == 0 { r#"<span class="muted">none</span>"#.to_string() } else { format!("{n} {} · {}", if n == 1 { "book" } else { "books" }, crate::library::fmt_size(bytes.unwrap_or(0))) };
             let id = esc(&id);
             let actions = if revoked.is_some() {
                 format!(r#"<span class="muted">Revoked <time data-ms="{}"></time></span>"#, revoked.unwrap_or(0))
@@ -102,7 +134,7 @@ async fn devices_page(s: &Shared, code: Option<String>) -> Result<Html<String>, 
                 )
             };
             body += &format!(
-                r#"<tr><td>{}</td><td class="hide-sm">{}</td><td class="hide-sm"><time data-ms="{created}"></time></td><td><time data-ms="{}">never</time></td><td>{actions}</td></tr>"#,
+                r#"<tr><td>{}</td><td class="hide-sm">{}</td><td class="hide-sm"><time data-ms="{created}"></time></td><td><time data-ms="{}">never</time></td><td>{downloaded}</td><td>{actions}</td></tr>"#,
                 esc(&name),
                 esc(&kind),
                 seen.unwrap_or(0)
@@ -110,15 +142,22 @@ async fn devices_page(s: &Shared, code: Option<String>) -> Result<Html<String>, 
         }
         body += "</table>";
     }
-    Ok(page(&body))
+    Ok(shell("devices", &body))
 }
 
-async fn home(State(s): State<Shared>, headers: HeaderMap) -> Result<Response, Error> {
+async fn home(State(s): State<Shared>, headers: HeaderMap, Query(q): Query<crate::library::LibQuery>) -> Result<Response, Error> {
     if s.cfg.admin_token.is_none() {
         return Ok(page(r#"<h1>Quire Server</h1><p>The web UI is off. Set <code>QUIRE_ADMIN_TOKEN</code> to turn it on.</p>"#).into_response());
     }
     if web_user(&s, &headers).is_none() {
         return Ok(login_page("").into_response());
+    }
+    Ok(crate::library::library_page(&s, q).await?.into_response())
+}
+
+async fn devices(State(s): State<Shared>, headers: HeaderMap) -> Result<Response, Error> {
+    if web_user(&s, &headers).is_none() {
+        return Ok(Redirect::to("/").into_response());
     }
     Ok(devices_page(&s, None).await?.into_response())
 }
@@ -152,7 +191,7 @@ async fn logout(State(s): State<Shared>, headers: HeaderMap) -> Response {
     ([(header::SET_COOKIE, format!("{COOKIE}=; Path=/; Max-Age=0"))], Redirect::to("/")).into_response()
 }
 
-fn require(s: &Shared, headers: &HeaderMap) -> Result<&'static str, Error> {
+pub(crate) fn require(s: &Shared, headers: &HeaderMap) -> Result<&'static str, Error> {
     web_user(s, headers).ok_or(Error(StatusCode::UNAUTHORIZED, "unauthorized", "Sign in first.".into()))
 }
 
@@ -186,12 +225,12 @@ async fn rename(State(s): State<Shared>, headers: HeaderMap, Path(id): Path<Stri
         return Err(Error::bad("bad_name", "Names are 1-64 characters."));
     }
     s.db(move |c| Ok(c.execute("UPDATE devices SET name = ?1 WHERE id = ?2 AND user_id = ?3", params![name, id, user])?)).await?;
-    Ok(Redirect::to("/"))
+    Ok(Redirect::to("/devices"))
 }
 
 async fn revoke(State(s): State<Shared>, headers: HeaderMap, Path(id): Path<String>) -> Result<Redirect, Error> {
     let user = require(&s, &headers)?;
     s.db(move |c| Ok(c.execute("UPDATE devices SET revoked_at = ?1 WHERE id = ?2 AND user_id = ?3 AND revoked_at IS NULL", params![now_ms() as i64, id, user])?))
         .await?;
-    Ok(Redirect::to("/"))
+    Ok(Redirect::to("/devices"))
 }

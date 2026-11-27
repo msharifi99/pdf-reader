@@ -1,4 +1,4 @@
-//! `POST /api/v1/pair` and `POST /api/v1/sync`.
+//! `POST /api/v1/pair`, `POST /api/v1/sync` and `PUT /api/v1/downloads`.
 
 use crate::db::{self, SqlStore};
 use crate::{client_ip, now_ms, random_hex, sha256_hex, DeviceAuth, Error, Shared};
@@ -8,6 +8,7 @@ use axum::Json;
 use quire_sync_core::merge::{self, ApplyError, Store, MAX_CLOCK_AHEAD_MS};
 use quire_sync_core::protocol::{Applied, PairRequest, PairResponse, Record, SyncRequest, SyncResponse, MAX_OPS, PAGE};
 use rusqlite::{params, Connection, OptionalExtension};
+use serde::Deserialize;
 use std::net::SocketAddr;
 
 pub const DEVICE_KINDS: &[&str] = &["desktop", "eink", "phone", "web"];
@@ -116,4 +117,31 @@ pub fn sync_tx(c: &mut Connection, dev: &DeviceAuth, now: u64, req: &SyncRequest
     db::save_clock(&tx, &clock)?;
     tx.commit()?;
     Ok(SyncResponse { server_hlc, server_time: now, applied, changes, next_cursor, more })
+}
+
+#[derive(Deserialize)]
+pub struct Downloads {
+    pub book_ids: Vec<String>,
+}
+
+/// Story 3: a Device reports which Synced Books it holds a Download of (the whole set, replacing the last report),
+/// so the web UI can show how much each Device has downloaded.
+pub async fn downloads(State(s): State<Shared>, dev: DeviceAuth, Json(r): Json<Downloads>) -> Result<StatusCode, Error> {
+    if r.book_ids.len() > 100_000 || r.book_ids.iter().any(|b| b.is_empty() || b.len() > 160) {
+        return Err(Error::bad("bad_request", "book_ids: up to 100000 IDs."));
+    }
+    s.db(move |c| {
+        let tx = c.transaction()?;
+        tx.execute("DELETE FROM device_downloads WHERE device_id = ?1", params![dev.id])?;
+        {
+            let mut ins = tx.prepare("INSERT OR IGNORE INTO device_downloads(device_id, book_id) VALUES (?1, ?2)")?;
+            for b in &r.book_ids {
+                ins.execute(params![dev.id, b])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    })
+    .await?;
+    Ok(StatusCode::NO_CONTENT)
 }

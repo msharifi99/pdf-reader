@@ -4,6 +4,7 @@
 pub mod api;
 pub mod db;
 pub mod files;
+pub mod library;
 pub mod sniff;
 pub mod web;
 
@@ -187,22 +188,52 @@ pub fn router(s: Shared) -> Router {
         .route("/api/v1/pair", post(api::pair))
         .route("/api/v1/events", get(api::events))
         .route("/api/v1/sync", post(api::sync).layer(DefaultBodyLimit::max(16 * MB)))
+        .route("/api/v1/downloads", put(api::downloads).layer(DefaultBodyLimit::max(8 * MB)))
         .route("/api/v1/uploads", post(files::start))
         .route("/api/v1/uploads/{id}/chunks/{n}", put(files::chunk).layer(DefaultBodyLimit::max(CHUNK_SIZE as usize + MB)))
         .route("/api/v1/uploads/{id}/complete", post(files::complete))
         .route("/api/v1/books/{id}/file", get(files::download))
         .route("/api/v1/books/{id}/cover", get(files::cover).put(files::put_cover).layer(DefaultBodyLimit::max(10 * MB)))
         .merge(web::routes())
+        .merge(library::routes())
         .with_state(s)
 }
 
-/// Serve until the future `shutdown` resolves. Hourly maintenance (Trash purge, stale uploads) runs alongside.
+const BACKUPS_KEPT: usize = 7;
+
+/// Nightly backup (PRD "Operations"): a `VACUUM INTO` snapshot of the database, one per UTC day, in `data/backups/`,
+/// the last 7 kept. `files/` and `covers/` are content-addressed and never rewritten, so a plain rsync of them alongside is consistent.
+pub async fn backup(s: &Shared, now: u64) -> Result<Option<PathBuf>, Error> {
+    let dir = s.cfg.data.join("backups");
+    std::fs::create_dir_all(&dir)?;
+    let (y, m, d) = library::ymd(now);
+    let path = dir.join(format!("quire-{y:04}-{m:02}-{d:02}.db"));
+    if path.exists() {
+        return Ok(None);
+    }
+    let tmp = dir.join(".partial.db");
+    let _ = std::fs::remove_file(&tmp);
+    let t = tmp.to_string_lossy().into_owned();
+    s.db(move |c| Ok(c.execute("VACUUM INTO ?1", params![t])?)).await?;
+    std::fs::rename(&tmp, &path)?;
+    let mut all: Vec<PathBuf> = std::fs::read_dir(&dir)?.flatten().map(|e| e.path()).filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("quire-"))).collect();
+    all.sort();
+    for old in all.iter().rev().skip(BACKUPS_KEPT) {
+        let _ = std::fs::remove_file(old);
+    }
+    Ok(Some(path))
+}
+
+/// Serve until the future `shutdown` resolves. Hourly maintenance (Trash purge, stale uploads, the nightly backup) runs alongside.
 pub async fn serve(listener: tokio::net::TcpListener, s: Shared, shutdown: impl std::future::Future<Output = ()> + Send + 'static) -> std::io::Result<()> {
     let m = s.clone();
     tokio::spawn(async move {
         loop {
             if let Err(e) = files::maintenance(&m, now_ms()).await {
                 eprintln!("maintenance failed: {}", e.2);
+            }
+            if let Err(e) = backup(&m, now_ms()).await {
+                eprintln!("backup failed: {}", e.2);
             }
             tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
         }
