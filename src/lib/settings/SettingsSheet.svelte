@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type SectionId = 'appearance' | 'reading' | 'typography' | 'keyboard' | 'library' | 'data' | 'about';
+  export type SectionId = 'appearance' | 'reading' | 'typography' | 'keyboard' | 'library' | 'sync' | 'data' | 'about';
 </script>
 
 <script lang="ts">
@@ -14,6 +14,8 @@
   import Keyboard from './sections/Keyboard.svelte';
   import Library from './sections/Library.svelte';
   import Data from './sections/Data.svelte';
+  import Sync from './sections/Sync.svelte';
+  import { takeSettingsSection } from '../sync/sync.svelte';
   import About from './sections/About.svelte';
 
   interface Props {
@@ -27,12 +29,13 @@
     { id: 'typography', label: 'Typography', icon: 'text-size', description: 'The text settings every ebook starts with.' },
     { id: 'keyboard', label: 'Keyboard', icon: 'keyboard', description: 'Every command, and the keys that run it.' },
     { id: 'library', label: 'Library', icon: 'library', description: 'Where Quire finds your books.' },
+    { id: 'sync', label: 'Sync', icon: 'sync', description: 'Your Synced Library, on every Device.' },
     { id: 'data', label: 'Data', icon: 'collection', description: 'Backups and where your data lives.' },
     { id: 'about', label: 'About', icon: 'info', description: '' },
   ];
 
   // svelte-ignore state_referenced_locally (initial section only)
-  let current = $state<SectionId>(initial);
+  let current = $state<SectionId>((takeSettingsSection() as SectionId | null) ?? initial);
   const search = new SettingsSearch();
   provideSearch(search);
   let searchInput: HTMLInputElement | undefined = $state();
@@ -83,6 +86,7 @@
           {:else if s.id === 'typography'}<Typography />
           {:else if s.id === 'keyboard'}<Keyboard />
           {:else if s.id === 'library'}<Library />
+          {:else if s.id === 'sync'}<Sync />
           {:else if s.id === 'data'}<Data />
           {:else}<About />{/if}
         </section>

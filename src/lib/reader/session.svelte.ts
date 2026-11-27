@@ -244,10 +244,25 @@ export class ReaderSession {
     const b = this.book as OpenBook & { initialLocator?: Locator };
     if (b.initialLocator) return b.initialLocator;
     const l = (b.progress as { locator?: Locator } | undefined)?.locator;
-    if (l && typeof l === 'object' && (l.kind === 'fixed' || l.kind === 'reflow')) return l;
+    if (l && typeof l === 'object' && (l.kind === 'fixed' || l.kind === 'reflow')) return this.resolveSynced(l);
     const i = b.startImage ? this.#imageNames.indexOf(baseName(b.startImage)) : -1;
     return i > 0 ? { kind: 'fixed', page: i, y: 0 } : undefined;
   }
+
+  /** A fixed-layout position synced from an engine that only knew a fraction: map it to a page now. */
+  resolveSynced(l: Locator): Locator {
+    const u = l as { unresolved?: boolean; fraction?: number };
+    const n = this.handle?.pageCount;
+    if (l.kind === 'fixed' && u.unresolved && n) return { kind: 'fixed', page: Math.min(n - 1, Math.max(0, Math.floor((u.fraction ?? 0) * n))), y: 0 };
+    return l;
+  }
+
+  /** Sync moved this book's position on another Device: go there without saving it back as a new position. */
+  async syncJump(to: Locator): Promise<void> {
+    this.#quietUntil = performance.now() + 2000;
+    await this.jump(this.resolveSynced(to));
+  }
+  #quietUntil = 0;
 
   /** Metadata, cover, reading session: after the first page is on screen. */
   async #afterOpen(handle: BookHandle): Promise<void> {
@@ -310,7 +325,7 @@ export class ReaderSession {
     this.#lastFraction = f;
     // 'initial' is where we just restored to: never overwrite the saved place with it. Reflow re-layout echoes arrive
     // already settled (the engine publishes them once the layout holds still), so every other reason is a real position.
-    if (ev.reason === 'initial') return;
+    if (ev.reason === 'initial' || performance.now() < this.#quietUntil) return;
     this.#saver.update(l, f);
   }
 

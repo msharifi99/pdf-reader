@@ -603,6 +603,19 @@ export class ReflowEngine implements Engine {
     });
     const viaCfi = this.resolveCfi(loc.cfi);
     if (viaCfi && viaCfi.index >= 0 && viaCfi.index < n) return safe(viaCfi);
+    // Written by another engine (the e-ink app): a spine index and the first words on its screen.
+    if (!loc.cfi && typeof loc.spine === 'number' && loc.spine >= 0 && loc.spine < n) {
+      const quote = normaliseWs(loc.quote ?? '');
+      if (!quote) return { index: loc.spine, anchor: 0 };
+      return safe({
+        index: loc.spine,
+        anchor: (doc: Document) => {
+          const map = this.mapFor(doc);
+          const hit = findQuote(map.text, { exact: quote });
+          return (hit && rangeOfText(map, doc, hit[0], Math.min(hit[1], hit[0] + 1))) || 0;
+        },
+      });
+    }
     if (typeof loc.fraction === 'number') {
       const [index, anchor] = this.sp.getSection(clamp01(loc.fraction));
       return { index, anchor };
@@ -835,7 +848,14 @@ export class ReflowEngine implements Engine {
       // while its fraction is the page END, so the two disagreed): 0-based, location n of count <=> fraction.
       location: loc.location ? this.locationAt(fraction, loc.location.total) : undefined,
     };
-    const ev: RelocatedEvent = { locator: { kind: 'reflow', cfi, fraction }, progress, reason };
+    // The first words on screen travel with the position (sync): engines without CFIs find the place by them.
+    let quote: string | undefined;
+    try {
+      quote = loc.range ? normaliseWs(String(loc.range.toString())).slice(0, 64) || undefined : undefined;
+    } catch {
+      quote = undefined;
+    }
+    const ev: RelocatedEvent = { locator: quote ? { kind: 'reflow', cfi, fraction, quote } : { kind: 'reflow', cfi, fraction }, progress, reason };
     this.lastEvent = ev;
     this.emit('relocated', ev);
     this.emit('layout', undefined);

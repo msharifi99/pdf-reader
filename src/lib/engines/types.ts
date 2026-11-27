@@ -86,6 +86,10 @@ export type Locator =
       cfi: string;
       /** 0..1 of the whole book. */
       fraction: number;
+      /** Sync: the first words on screen, so other engines (and this one, when `cfi` is empty) can find the place. */
+      quote?: string;
+      /** Sync: spine index of a position written by another engine (`cfi` is then empty). */
+      spine?: number;
     };
 
 /** A stable reference to a span of text, used by highlights, notes, bookmarks. */

@@ -5,6 +5,7 @@
   import { core, coreEvents } from '../core/core';
   import { commands, keyState } from '../commands';
   import { Icon, IconButton, Kbd } from '../ui';
+  import { sync, paired, openSyncSettings } from '../sync/sync.svelte';
   import { app } from '../stores/app.svelte';
   import { titleBar } from './titlebarSlots.svelte';
   import { win } from './window.svelte';
@@ -110,6 +111,17 @@
   <div class="trail">
     {#if parts.trailing && app.view === 'reader' && !inSettings}{@render parts.trailing()}{/if}
     {#if !inSettings}
+      {#if paired() && sync.status}
+        {@const st = sync.status.state}
+        <span class="sync {st}" data-testid="sync-indicator">
+          <IconButton
+            icon={st === 'offline' ? 'cloud-off' : st === 'error' || st === 'revoked' ? 'warning' : st === 'syncing' ? 'sync' : 'cloud'}
+            label={st === 'offline' ? 'Sync: offline' : st === 'error' ? 'Sync: couldn’t sync' : st === 'revoked' ? 'Sync: this Device was revoked' : st === 'syncing' ? 'Syncing…' : 'Sync: up to date'}
+            size="sm"
+            onclick={openSyncSettings}
+          />
+        </span>
+      {/if}
       <IconButton icon="theme" label="Next theme" size="sm" onclick={run('theme.next')} />
       <IconButton icon="settings" label="Settings" shortcut={keyState.shortcut('app.settings')} size="sm" onclick={run('app.settings')} />
     {/if}
@@ -287,4 +299,9 @@
   @media (forced-colors: active) {
     .cap.close:hover { background: Highlight; color: HighlightText; }
   }
+  .sync { display: contents; }
+  .sync.error :global(svg), .sync.revoked :global(svg) { color: var(--danger); }
+  .sync.syncing :global(svg) { animation: sync-spin 1.2s linear infinite; }
+  @keyframes sync-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .sync.syncing :global(svg) { animation: none; } }
 </style>

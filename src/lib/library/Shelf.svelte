@@ -6,7 +6,8 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import type { Book } from '../core/bindings';
-  import { ContextMenu, type MenuItem } from '../ui';
+  import { ContextMenu, Icon, type MenuItem } from '../ui';
+  import { cloudLabel } from '../sync/sync.svelte';
   import { app } from '../stores/app.svelte';
   import BookCover from './BookCover.svelte';
   import { ago, FORMAT_LABEL, formatLeft, isDone, minutesLeft, percent } from './format';
@@ -144,7 +145,7 @@
           type="button"
           class="book"
           class:opening={app.opening && lib.selId === b.id}
-          class:missing={!b.available}
+          class:missing={!b.available && !b.synced}
           data-book-id={b.id}
           data-testid="book"
           data-title={b.title}
@@ -156,23 +157,26 @@
         >
           {#if view === 'grid'}
             <span class="art">
-              <BookCover title={b.title} author={b.author} src={b.coverUrl} format={FORMAT_LABEL[b.format]} progress={b.progress} finished={done} missing={!b.available} />
+              <BookCover title={b.title} author={b.author} src={b.coverUrl} format={FORMAT_LABEL[b.format]} progress={b.progress} finished={done} missing={!b.available && !b.synced} />
             </span>
             <span class="caption">
               <span class="title">{b.title}</span>
               <span class="sub">
                 <span class="author">{b.author || ' '}</span>
-                {#if !b.available}<span class="meta">Unavailable</span>
+                {#if cloudLabel(b)}<span class="meta cloud"><Icon name="cloud" size={12} />{cloudLabel(b)}</span>
+                {:else if !b.available}<span class="meta">Unavailable</span>
                 {:else if b.progress && !done}<span class="meta tabular">{percent(b.progress)}</span>{/if}
               </span>
             </span>
           {:else}
-            <span class="thumb"><BookCover title={b.title} src={b.coverUrl} missing={!b.available} bare /></span>
+            <span class="thumb"><BookCover title={b.title} src={b.coverUrl} missing={!b.available && !b.synced} bare /></span>
             <span class="l-title">{b.title}</span>
             <span class="l-author">{b.author}</span>
             <span class="l-format"><span class="fmt">{FORMAT_LABEL[b.format]}</span></span>
             <span class="l-progress">
-              {#if !b.available}
+              {#if cloudLabel(b)}
+                <span class="muted cloud"><Icon name="cloud" size={12} />{cloudLabel(b)}</span>
+              {:else if !b.available}
                 <span class="muted">Unavailable</span>
               {:else if done}
                 <span class="muted">Finished</span>
@@ -229,6 +233,7 @@
   .author { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .meta { flex: none; }
   .missing .title { color: var(--muted); }
+  .cloud { display: inline-flex; align-items: center; gap: 4px; }
 
   /* ---- list ---- */
   .list .book {

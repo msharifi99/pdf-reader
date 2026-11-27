@@ -23,6 +23,7 @@ import { toast } from '../ui';
 import { librarySearch, type BookHits } from '../indexing/search';
 import { startCoverPass } from './covers';
 import { coverHue, percent } from './format';
+import { ensureDownloaded } from '../sync/sync.svelte';
 
 export type LibraryView = 'grid' | 'list';
 
@@ -31,7 +32,7 @@ export const lib = $state({
   continuing: [] as Book[],
   collections: [] as Collection[],
   loaded: false,
-  query: { text: '', formats: [] as Format[], status: null as Status | null, collection: null as string | null },
+  query: { text: '', formats: [] as Format[], status: null as Status | null, collection: null as string | null, onDevice: false },
   /** the book with the roving focus (grid/list keyboard navigation, F2, Delete...) */
   selId: null as string | null,
   /** books removed but still undoable: hidden here, committed to the core after the toast */
@@ -57,7 +58,7 @@ export async function reload(): Promise<void> {
   const p = settings.value.library;
   try {
     const [books, continuing, collections] = await Promise.all([
-      core.listBooks({ sort: p.sort, reverse: p.reverse, formats: q.formats.length ? [...q.formats] : undefined, status: q.status, collection: q.collection, text: q.text.trim() || null }),
+      core.listBooks({ sort: p.sort, reverse: p.reverse, formats: q.formats.length ? [...q.formats] : undefined, status: q.status, collection: q.collection, text: q.text.trim() || null, onDevice: q.onDevice }),
       core.continueReading(3),
       core.listCollections(),
     ]);
@@ -98,6 +99,12 @@ export const startCoverPassNow = (): void => startCoverPass(coverSaved);
 
 /** Open a library book here, or in its own window with `newWindow`. Never throws. */
 export async function openLibraryBook(book: Book, opts: { locator?: Locator; newWindow?: boolean } = {}): Promise<boolean> {
+  if (book.synced && !book.available) {
+    // In the Synced Library but not on this Device: download it, then open it.
+    const got = await ensureDownloaded(book);
+    if (!got) return false;
+    book = got;
+  }
   if (!book.available || !book.path) {
     presentError(new ShellError('not-found'), { fileName: book.title });
     return false;
@@ -295,6 +302,33 @@ export function installLibrary(): void {
     defineCommand('library.newCollection', (args) => {
       lib.collectionDialog = { bookId: (args as { bookId?: string } | undefined)?.bookId };
     }),
+    defineCommand('library.addToSynced', withBook(async (b) => {
+      try {
+        await core.addToLibrary(b.id);
+        toast(`Adding “${b.title}” to your Synced Library`);
+      } catch (err) {
+        reportError(err, 'Couldn’t add that book to your Synced Library.');
+      }
+      await reload();
+    }), inLibrary),
+    defineCommand('library.removeFromSynced', withBook(async (b) => {
+      try {
+        await core.removeFromLibrary(b.id, false);
+        toast(`Removed “${b.title}” from your Synced Library`, { duration: 6500, action: { label: 'Undo', run: () => void core.removeFromLibrary(b.id, true).then(reload) } });
+      } catch (err) {
+        reportError(err, 'Couldn’t remove that book from your Synced Library.');
+      }
+      await reload();
+    }), inLibrary),
+    defineCommand('library.keepOnDevice', withBook(async (b) => {
+      await core.keepOnDevice(b.id, !b.kept).catch((err) => reportError(err, 'Couldn’t change that.'));
+      await reload();
+    }), inLibrary),
+    defineCommand('library.download', withBook((b) => ensureDownloaded(b).then(reload)), inLibrary),
+    defineCommand('library.removeDownload', withBook(async (b) => {
+      await core.removeDownload(b.id).catch((err) => reportError(err, 'Couldn’t remove the download.'));
+      await reload();
+    }), inLibrary),
     defineCommand('library.toggleCollection', (args) => {
       const a = args as { bookId?: string; collectionId?: string } | undefined;
       const bookId = a?.bookId ?? lib.selId;

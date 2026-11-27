@@ -120,6 +120,11 @@ export const COMMAND_TABLE: readonly CommandMeta[] = [
   m('library.addFolder', 'Add watched folder', 'Library', L),
   m('library.newCollection', 'New collection', 'Library', L),
   m('library.toggleCollection', 'Add to / remove from collection', 'Library', L, { hidden: true }),
+  m('library.addToSynced', 'Add to Synced Library', 'Library', L, { keywords: ['sync', 'upload', 'cloud'] }),
+  m('library.removeFromSynced', 'Remove from Synced Library', 'Library', L, { keywords: ['sync', 'cloud', 'trash'] }),
+  m('library.keepOnDevice', 'Keep on this Device', 'Library', L, { keywords: ['sync', 'offline', 'download'] }),
+  m('library.download', 'Download to this Device', 'Library', L, { keywords: ['sync', 'offline', 'cloud'] }),
+  m('library.removeDownload', 'Remove download', 'Library', L, { keywords: ['sync', 'space', 'cloud'] }),
   // Comics
   m('comic.left', 'Left page (direction aware)', 'Comic', ['comic'], { repeatable: true, hidden: true }),
   m('comic.right', 'Right page (direction aware)', 'Comic', ['comic'], { repeatable: true, hidden: true }),

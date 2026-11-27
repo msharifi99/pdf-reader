@@ -3,7 +3,7 @@
  * fake in a plain browser (Playwright, `npm run dev` in Chromium). Both are typed as `CoreApi`,
  * which is derived from the generated bindings, so the fake cannot drift from Rust.
  */
-import type { Book, IndexControl, IndexProgress, OcrPage, commands } from './bindings';
+import type { Book, DownloadProgress, IndexControl, IndexProgress, OcrPage, ProgressMoved, SyncStatus, commands } from './bindings';
 
 export type CoreApi = typeof commands;
 
@@ -29,6 +29,12 @@ export interface CoreEvents {
   onIndexProgress(cb: (p: IndexProgress) => void): Promise<Unlisten>;
   /** Core -> indexer window: `paused` while the user is reading. */
   onIndexControl(cb: (c: IndexControl) => void): Promise<Unlisten>;
+  /** Quire Sync state changed (title bar, Settings › Sync). */
+  onSyncStatus(cb: (s: SyncStatus) => void): Promise<Unlisten>;
+  /** Sync moved a book's reading position (another Device read further): the open reader offers Undo. */
+  onProgressMoved(cb: (m: ProgressMoved) => void): Promise<Unlisten>;
+  /** A Download's progress, then its end state (done, failed, cancelled). */
+  onDownloadProgress(cb: (d: DownloadProgress) => void): Promise<Unlisten>;
 }
 
 /**
@@ -80,6 +86,9 @@ export const coreEvents: CoreEvents = {
   onFlushRequest: (cb) => current().events.onFlushRequest(cb),
   onIndexProgress: (cb) => current().events.onIndexProgress(cb),
   onIndexControl: (cb) => current().events.onIndexControl(cb),
+  onSyncStatus: (cb) => current().events.onSyncStatus(cb),
+  onProgressMoved: (cb) => current().events.onProgressMoved(cb),
+  onDownloadProgress: (cb) => current().events.onDownloadProgress(cb),
 };
 
 /** Binary-body commands: `await raw.ocrPage({ bookId, page, width, height }, rgba)`. */
@@ -137,6 +146,9 @@ export async function initCore(): Promise<CoreRuntime> {
         onFlushRequest: async (cb) => events.flushRequest(await thisWindow()).listen(() => cb()),
         onIndexProgress: (cb) => events.indexProgress.listen((e) => cb(e.payload)),
         onIndexControl: (cb) => events.indexControl.listen((e) => cb(e.payload)),
+        onSyncStatus: (cb) => events.syncStatus.listen((e) => cb(e.payload)),
+        onProgressMoved: (cb) => events.progressMoved.listen((e) => cb(e.payload)),
+        onDownloadProgress: (cb) => events.downloadProgress.listen((e) => cb(e.payload)),
       },
       raw: {
         // Raw body + `x-*` headers (see src-tauri/src/backend/raw.rs).

@@ -12,7 +12,9 @@
 -->
 <script lang="ts" module>
   import { installLibrary } from './library.svelte';
+  import { installSync } from '../sync/sync.svelte';
   installLibrary();
+  installSync();
 </script>
 
 <script lang="ts">
@@ -32,6 +34,7 @@
   import BookCover from './BookCover.svelte';
   import { FORMAT_GROUPS, greeting, isDone } from './format';
   import { cancelLibrarySearch } from '../indexing/search';
+  import { paired } from '../sync/sync.svelte';
   import { allHighlights } from '../annotations/library.svelte';
   import {
     filtersActive, lib, openHit, openLibraryBook, provideSearch, reload, searchContents, setPrefs, startCoverPassNow, visibleBooks, type ContentGroup,
@@ -56,6 +59,7 @@
     void lib.query.formats.length;
     void lib.query.status;
     void lib.query.collection;
+    void lib.query.onDevice;
     void prefs.sort;
     void prefs.reverse;
     void reload();
@@ -131,8 +135,26 @@
       ...lib.collections.map((c) => ({ id: `c-${c.id}`, label: c.name, checked: b.collections.includes(c.id), onselect: run('library.toggleCollection', { collectionId: c.id }) })),
       { id: 'newc', label: 'New collection…', icon: 'plus', onselect: run('library.newCollection') },
       { type: 'separator' },
+      ...syncItems(b, run),
       { id: 'reveal', label: 'Show in Explorer', icon: 'folder', disabled: !b.available, onselect: run('library.revealInExplorer') },
       { id: 'remove', label: 'Remove from library', icon: 'trash', danger: true, shortcut: sc('library.remove'), onselect: run('library.remove') },
+    ];
+  }
+
+  function syncItems(b: Book, run: (id: string) => () => void): MenuItem[] {
+    if (!paired()) return [];
+    if (!b.synced) {
+      if (b.format === 'image') return [];
+      return [{ id: 'sync-add', label: b.uploadState === 'queued' ? 'Adding to Synced Library…' : 'Add to Synced Library', icon: 'cloud', disabled: b.uploadState === 'queued', onselect: run('library.addToSynced') }, { type: 'separator' }];
+    }
+    return [
+      { type: 'label', label: 'Synced Library' },
+      b.available
+        ? { id: 'sync-keep', label: 'Keep on this Device', checked: b.kept, onselect: run('library.keepOnDevice') }
+        : { id: 'sync-dl', label: 'Download to this Device', icon: 'download', onselect: run('library.download') },
+      ...(b.available && !b.kept && b.downloadState === 'downloaded' ? [{ id: 'sync-rmdl', label: 'Remove download', icon: 'cloud' as const, onselect: run('library.removeDownload') }] : []),
+      { id: 'sync-remove', label: 'Remove from Synced Library', icon: 'trash', danger: true, onselect: run('library.removeFromSynced') },
+      { type: 'separator' },
     ];
   }
 
@@ -236,6 +258,18 @@
               { value: 'list', label: 'Compact list', icon: 'list', iconOnly: true },
             ]}
           />
+          {#if paired()}
+            <SegmentedControl
+              size="sm"
+              label="Show"
+              value={lib.query.onDevice ? 'device' : 'all'}
+              onchange={(v) => (lib.query.onDevice = v === 'device')}
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'device', label: 'On this Device' },
+              ]}
+            />
+          {/if}
           <Menu items={filterItems} label="Filter">
             {#snippet trigger(attrs)}
               <Button {...attrs} variant="ghost" icon="filter" class={filterCount ? 'on' : ''} data-testid="filter-button">Filter{filterCount ? ` · ${filterCount}` : ''}</Button>

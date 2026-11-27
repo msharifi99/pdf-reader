@@ -1,5 +1,5 @@
 /** In-memory backend for Playwright and browser dev. Typed against `CoreApi`: a missing command fails `tsc`. */
-import type { Annotation, Book, BookIndex, Chunk, Collection, Format, IndexControl, IndexProgress, Json, OcrPage, OcrWordN, Progress, TextHit } from './bindings';
+import type { Annotation, Book, BookIndex, Chunk, Collection, DownloadProgress, Format, IndexControl, IndexProgress, Json, OcrPage, OcrWordN, Progress, ProgressMoved, SyncStatus, TextHit } from './bindings';
 import type { CoreApi, CoreEvents, CoreRuntime, RawApi, Unlisten } from './core';
 
 type Listener<T> = Set<(v: T) => void>;
@@ -57,6 +57,16 @@ export function createFakeRuntime(): CoreRuntime {
   const indexCtl: Listener<IndexControl> = new Set();
   const settingsChanged: Listener<{ key: string; value: unknown }> = new Set();
   const flushReq: Listener<void> = new Set();
+  const syncSt: Listener<SyncStatus> = new Set();
+  const moved: Listener<ProgressMoved> = new Set();
+  const downloads: Listener<DownloadProgress> = new Set();
+  // No server in the browser: pairing "works" so Settings › Sync can be looked at; nothing syncs.
+  let syncStatus: SyncStatus = { state: 'off', serverUrl: null, lanUrl: null, deviceName: null, lastSync: null, message: null, pending: 0, via: null };
+  const setSync = (s: Partial<SyncStatus>) => {
+    syncStatus = { ...syncStatus, ...s };
+    syncSt.forEach((cb) => cb(syncStatus));
+    return syncStatus;
+  };
   let launchFiles: string[] = [];
 
   const sub = <T>(set: Listener<T>, cb: (v: T) => void): Promise<Unlisten> => {
@@ -104,6 +114,7 @@ export function createFakeRuntime(): CoreRuntime {
       title: e.title ?? stem(base(name)), author: e.author ?? '', coverUrl: null, needsCover: true,
       pageCount: null, wordCount: null, status: 'unread', addedAt: Date.now() + books.size, lastOpenedAt: null,
       fileSize: 0, settings: {}, available: true, path, progress: null, collections: [],
+      synced: false, downloadState: 'local', kept: false, uploadState: null,
     };
     books.set(id, b);
     fixtureName.set(id, name);
@@ -502,6 +513,31 @@ export function createFakeRuntime(): CoreRuntime {
     clearOcr: async (bookId) => (ocrCache.delete(bookId), textIndex.delete(bookId), null),
     backup: async () => null,
     restore: async () => (restored.forEach((cb) => cb()), null),
+    syncStatus: async () => syncStatus,
+    syncPair: async (serverUrl, lanUrl, _code, deviceName) =>
+      setSync({ state: 'idle', serverUrl, lanUrl, deviceName, lastSync: Date.now(), message: null }),
+    syncUnpair: async () => setSync({ state: 'off', serverUrl: null, lanUrl: null, deviceName: null, lastSync: null }),
+    syncNow: async () => (syncStatus.state !== 'off' && setSync({ lastSync: Date.now() }), null),
+    addToLibrary: async (id) => {
+      const b = books.get(id);
+      if (b) books.set(id, { ...b, synced: true, downloadState: 'downloaded' });
+      libChanged.forEach((cb) => cb([id]));
+      return null;
+    },
+    removeFromLibrary: async (id, restore) => {
+      const b = books.get(id);
+      if (b) books.set(id, { ...b, synced: restore, downloadState: restore ? 'downloaded' : 'local' });
+      libChanged.forEach((cb) => cb([id]));
+      return null;
+    },
+    keepOnDevice: async (id, keep) => {
+      const b = books.get(id);
+      if (b) books.set(id, { ...b, kept: keep });
+      return null;
+    },
+    removeDownload: async () => null,
+    downloadBook: async (id) => (downloads.forEach((cb) => cb({ bookId: id, done: 0, total: 0, state: 'done', message: null })), null),
+    cancelDownload: async () => null,
   };
 
   const events: CoreEvents = {
@@ -514,6 +550,9 @@ export function createFakeRuntime(): CoreRuntime {
     onFlushRequest: (cb) => sub(flushReq, () => cb()),
     onIndexProgress: (cb) => sub(indexProg, cb),
     onIndexControl: (cb) => sub(indexCtl, cb),
+    onSyncStatus: (cb) => sub(syncSt, cb),
+    onProgressMoved: (cb) => sub(moved, cb),
+    onDownloadProgress: (cb) => sub(downloads, cb),
   };
 
   const raw: RawApi = {

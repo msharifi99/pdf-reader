@@ -41,6 +41,7 @@
   import { ocr, setReadingActive, type OcrJob } from '../indexing';
   import type { EngineError } from '../engines/types';
   import { ReaderSession } from './session.svelte';
+  import { provideReader } from '../sync/sync.svelte';
   import { FindState } from './find.svelte';
   import { ReadingTools } from './tools.svelte';
   import { ReaderUi } from './ui.svelte';
@@ -220,6 +221,12 @@
     window.addEventListener('pagehide', flush);
     document.addEventListener('visibilitychange', onVis);
     cleanups.push(
+      provideReader({
+        bookId,
+        here: () => (session.location ? ($state.snapshot(session.location.locator) as import('../engines/types').Locator) : null),
+        syncJump: (to) => session.syncJump(to),
+        jump: (to) => session.jump(to),
+      }),
       registerReaderCommands({ session, find, tools, ui, stage: () => stage ?? null }),
       registerReaderPalette(session, find),
       () => window.removeEventListener('blur', flush),

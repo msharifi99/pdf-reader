@@ -510,6 +510,9 @@ fn apply_progress(c: &Connection, rec: &Record, fx: &mut Effects) -> Res<bool> {
     let Some(p) = w.get("position") else { return Ok(true) };
     let loc = convert::from_portable(p, format);
     let fraction = p["fraction"].as_f64().unwrap_or(0.0).clamp(0.0, 1.0);
+    // Already there (another Device echoing a position it got from here): nothing moved.
+    let here: Option<f64> = c.query_row("SELECT fraction FROM progress WHERE book_id=?1", [&book], |r| r.get(0)).optional()?;
+    let moved = here.is_none_or(|h| (h - fraction).abs() > 0.0005);
     c.execute(
         "INSERT INTO progress(book_id,locator,fraction,updated_at) VALUES(?1,?2,?3,?4) \
          ON CONFLICT(book_id) DO UPDATE SET locator=?2, fraction=?3, updated_at=?4",
@@ -517,7 +520,7 @@ fn apply_progress(c: &Connection, rec: &Record, fx: &mut Effects) -> Res<bool> {
     )?;
     fx.book(&book);
     let mine = device(c)?;
-    if p["device_id"].as_str() != mine.as_deref() {
+    if moved && p["device_id"].as_str() != mine.as_deref() {
         fx.moved.push((book.clone(), p["device_name"].as_str().unwrap_or("another Device").to_string(), loc, fraction));
         fx.read_elsewhere.push(book);
     }
