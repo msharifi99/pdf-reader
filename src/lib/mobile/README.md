@@ -119,3 +119,20 @@ Playwright projects `phone` (412×915, touch, mobile), `tablet-landscape` (1280�
 run `tests/e2e/mobile/**` with `?form=`; the desktop `chromium` project ignores that folder. Helpers in
 `tests/e2e/mobile/helpers.ts` (`boot`, `pressBack`, `backState`; `form` fixture). Screenshots on demand:
 `SHOTS=1 SHOTS_DIR=… npx playwright test mobile/shots`.
+
+## Native API (M9)
+
+All through `core.*` / `coreEvents.*` (typed, `src/lib/core`). Off Android the commands reject with `Unsupported`; the fake core records them (`__QUIRE_FAKE__.nativeCalls()`, `clearNativeCalls()`) and tests fire events with `emitBackGesture(phase, progress, edge)`, `emitTts({event,id,start,end})`, `emitTtsRemote(action, reason)`.
+
+| Command | Use |
+|---|---|
+| `androidSystemBars({ background?: '#rrggbb', statusIcons?: 'dark'\|'light', navIcons?, navColor? })` | Every theme change (`background` = `--bg`, persisted natively for the next cold start); icons `dark` on light themes. Re-call with the scrim's luminance when a sheet opens. |
+| `androidImmersive(on, keepStatusBar)` | Reader chrome hidden = `true`; swipe from the edge reveals bars transiently. |
+| `androidBackIntercept(enabled)` | `false` hands back to the system (back-to-home animation). Default `true`. |
+| `androidHaptic('tick'\|'click'\|'heavy'\|'confirm'\|'reject'\|'handle')` | DESIGN 2.10 (tick = CLOCK_TICK, heavy = LONG_PRESS, handle = TEXT_HANDLE_MOVE). |
+| `androidOrientation('system'\|'lock'\|'portrait'\|'landscape')` | "Lock rotation" = `lock`, unlock = `system`. |
+| `androidShare({ text?, path?, mime?, title?, filename? })` | Share sheet: text, an app-storage file, or text as a file (`filename: 'highlights.md'`). |
+| `androidKeepScreenOn(on)`, `androidVolumeKeys(on)` | Existing. |
+| `androidTtsInfo()` / `Speak` / `Cancel` / `Pause` / `Resume` / `Meta(title, subtitle)` / `Sleep(minutes\|null)` | Native TextToSpeech; normally used through `speech` (`src/lib/speech`), which picks the backend. Extras: `setReadAloudMeta(title, chapter)`, `setSleepTimer(minutes\|null)`. |
+
+Events: `onBackGesture({ phase: 'start'\|'progress'\|'cancel'\|'commit', progress 0..1, edge: 'left'\|'right' })` (a `commit` is followed by `onBackPressed`), `onTtsEvent({ event: 'start'\|'range'\|'end'\|'error', id, start, end, error })`, `onTtsRemote({ action: 'pause'\|'resume'\|'next'\|'prev'\|'stop', reason })` (the speech controller already mirrors these). Wikipedia links: `plugin:opener` `openUrl` works on Android. Sync runs on resume and when the network returns (no WorkManager worker; see docs/mobile/BUILD.md).
