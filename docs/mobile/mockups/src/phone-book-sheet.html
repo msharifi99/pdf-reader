@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" data-form="phone">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Phone · Book sheet</title>
+<link rel="stylesheet" href="mock.css">
+<script src="/__icons.js"></script><script src="mock.js" defer></script>
+<style>
+  .bg { position: absolute; inset: 0; padding: 32px var(--gutter) 0; }
+  .bg h1 { font-size: var(--text-2xl); margin: 16px 0 24px; }
+  .bg .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 14px; }
+  .sheet { top: 236px; }
+  .bh { display: flex; gap: 16px; padding: 8px var(--gutter) 0; }
+  .bh .cover { width: 84px; flex: none; }
+  .bh h2 { font-family: var(--font-display); font-size: 21px; line-height: 1.2; }
+  .bh .by { color: var(--muted); font-size: var(--text-sm); margin-top: 2px; }
+  .bh .meta { font-size: var(--text-xs); color: var(--muted); margin-top: 10px; line-height: 1.5; }
+  .bh .meta .ic { display: inline; vertical-align: -3px; margin-right: 4px; }
+  .acts { display: flex; gap: 10px; padding: 20px var(--gutter) 12px; }
+  .acts .btn { flex: 1; }
+  .listrow .ic { width: 22px; }
+  .listrow.danger, .listrow.danger .ic { color: var(--danger); }
+  .listrow .end { margin-left: auto; }
+</style>
+</head>
+<body>
+<div class="bg">
+  <div data-statusbar></div>
+  <h1 class="display" style="padding-top:12px">Good evening</h1>
+  <div class="grid">
+    <div class="cover"><img src="/public/fixtures/covers/the-left-hand-of-darkness.jpg"></div>
+    <div class="cover"><img src="/public/fixtures/covers/dune.jpg"></div>
+    <div class="cover"><img src="/public/fixtures/covers/meditations.jpg"></div>
+  </div>
+</div>
+<div class="scrim"></div>
+<div class="sheet">
+  <div class="handle"></div>
+  <div class="bh">
+    <div class="cover"><img src="/public/fixtures/covers/dune.jpg"><span class="spine"></span></div>
+    <div class="grow">
+      <h2>Dune</h2>
+      <div class="by">Frank Herbert</div>
+      <div class="meta"><i data-i="cloud" data-s="15"></i>In your Quire library · not on this phone<br>EPUB · 1.4 MB · About 14 h · Added 3 Nov</div>
+    </div>
+  </div>
+  <div class="acts">
+    <button class="btn lg primary"><i data-i="book-open" data-s="20"></i>Read</button>
+    <button class="btn lg"><i data-i="download" data-s="20"></i>Download</button>
+  </div>
+  <div class="listrow"><i data-i="lock" data-s="22"></i><span class="grow">Keep on this phone<div class="sub">Never removed to free space</div></span><span class="switch end"></span></div>
+  <div class="listrow"><i data-i="collection" data-s="22"></i><span class="grow">Collections</span><span class="sub end">Fiction, Classics</span></div>
+  <div class="listrow"><i data-i="check-circle" data-s="22"></i><span>Mark as finished</span></div>
+  <div class="listrow"><i data-i="edit" data-s="22"></i><span>Edit details</span></div>
+  <div class="listrow"><i data-i="annotations" data-s="22"></i><span class="grow">Highlights &amp; notes</span><span class="sub end tabular">4</span></div>
+  <div class="divider" style="margin-top:4px;margin-bottom:4px"></div>
+  <div class="listrow danger"><i data-i="trash" data-s="22"></i><span>Remove from library…</span></div>
+</div>
+<div data-navbar></div>
+</body>
+</html>

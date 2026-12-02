@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en" data-form="phone">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Phone · Text sheet</title>
+<link rel="stylesheet" href="mock.css">
+<script src="/__icons.js"></script><script src="mock.js" defer></script>
+<style>
+  .copy { position: absolute; left: 22px; right: 22px; top: 44px; font-size: 18px; line-height: 1.7; }
+  .sheet { top: 432px; }
+  .shead { display: flex; align-items: center; padding: 2px 8px 6px var(--gutter); gap: 8px; }
+  .shead h2 { font-size: var(--text-lg); flex: 1; }
+  .prof { height: 36px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 14px; border-radius: var(--radius-full); border: 1px solid var(--border); font-size: var(--text-sm); font-weight: 500; }
+  .prof .ic { color: var(--muted); }
+  .fonts { display: flex; gap: 10px; padding: 4px var(--gutter) 6px; overflow: hidden; }
+  .font { flex: none; width: 84px; height: 76px; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; position: relative; }
+  .font b { font-size: 26px; font-weight: 400; line-height: 1.1; }
+  .font span { font-size: 11px; color: var(--muted); font-weight: 500; }
+  .font.on { border: 2px solid var(--accent); background: var(--accent-soft); }
+  .font.on span { color: var(--text); }
+  .r { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 var(--gutter); }
+  .r > .lbl { flex: 1; font-size: var(--text-md); }
+  .r .val { font-size: var(--text-sm); color: var(--muted); }
+  .seg > * { padding: 0 12px; }
+  .seg svg { display: block; }
+  .stepper { display: flex; align-items: center; height: 40px; border-radius: var(--radius-md); background: var(--surface-2); border: 1px solid var(--border-soft); }
+  .stepper > span { width: 52px; height: 100%; display: grid; place-items: center; font-family: var(--font-serif); color: var(--text); }
+  .stepper > b { min-width: 52px; text-align: center; font-size: var(--text-sm); font-weight: 600; border-left: 1px solid var(--border-soft); border-right: 1px solid var(--border-soft); line-height: 38px; }
+  .foot { display: flex; align-items: center; gap: 10px; padding: 6px 8px 0 var(--gutter); border-top: 1px solid var(--border-soft); margin-top: 6px; height: 64px; }
+  .foot .lbl { flex: 1; font-size: var(--text-md); }
+  .foot .lbl small { display: block; font-size: var(--text-xs); color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="page reflow"><div class="copy">
+  <p class="first">For some time past, though at intervals only, the unaccompanied, secluded White Whale had haunted those uncivilized seas mostly frequented by the Sperm Whale fishermen. But not all of them knew of his existence; only a few of them, comparatively, had knowingly seen him.</p>
+</div></div>
+<div data-statusbar></div>
+<div class="sheet">
+  <div class="handle"></div>
+  <div class="shead">
+    <h2>Text</h2>
+    <span class="prof">Night novel<i data-i="chevron-down" data-s="16"></i></span>
+    <button class="iconbtn" aria-label="Reset to profile"><i data-i="undo" data-s="20"></i></button>
+  </div>
+  <div class="fonts">
+    <div class="font"><b style="font-family:var(--font-ui);font-weight:500">Aa</b><span>Original</span></div>
+    <div class="font on"><b style="font-family:'Literata Variable'">Aa</b><span>Literata</span></div>
+    <div class="font"><b style="font-family:'Source Serif 4 Variable'">Aa</b><span>Source Serif</span></div>
+    <div class="font"><b style="font-family:'Inter Variable'">Aa</b><span>Inter</span></div>
+    <div class="font"><b style="font-family:'Atkinson Hyperlegible Next'">Aa</b><span>Atkinson</span></div>
+  </div>
+  <div class="r"><span class="lbl">Size</span>
+    <div class="stepper"><span style="font-size:14px">A</span><b class="tabular">18</b><span style="font-size:22px">A</span></div></div>
+  <div class="r"><span class="lbl">Line spacing</span>
+    <div class="seg">
+      <span><svg width="22" height="18" viewBox="0 0 22 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 5h16M3 9h16M3 13h12"/></svg></span>
+      <span><svg width="22" height="18" viewBox="0 0 22 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 4h16M3 9h16M3 14h12"/></svg></span>
+      <span class="on"><svg width="22" height="18" viewBox="0 0 22 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 3h16M3 9h16M3 15h12"/></svg></span>
+      <span><svg width="22" height="18" viewBox="0 0 22 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 2h16M3 9h16M3 16h12"/></svg></span>
+    </div></div>
+  <div class="r"><span class="lbl">Margins</span>
+    <div class="seg">
+      <span><svg width="22" height="18" viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="1.5" width="18" height="15" rx="2"/><path d="M4.5 6h13M4.5 9h13M4.5 12h13" stroke-linecap="round"/></svg></span>
+      <span class="on"><svg width="22" height="18" viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="1.5" width="18" height="15" rx="2"/><path d="M6.5 6h9M6.5 9h9M6.5 12h9" stroke-linecap="round"/></svg></span>
+      <span><svg width="22" height="18" viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="1.5" width="18" height="15" rx="2"/><path d="M8.5 6h5M8.5 9h5M8.5 12h5" stroke-linecap="round"/></svg></span>
+    </div></div>
+  <div class="r"><span class="lbl">Alignment</span>
+    <div class="seg"><span class="on">Left</span><span>Justified</span></div></div>
+  <div class="foot">
+    <span class="lbl">This book only<small>Off: changes apply to every book</small></span>
+    <span class="switch"></span>
+    <button class="iconbtn" aria-label="More text settings"><i data-i="more"></i></button>
+  </div>
+</div>
+<div data-navbar></div>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" data-form="phone">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Phone · Contents sheet</title>
+<link rel="stylesheet" href="mock.css">
+<script src="/__icons.js"></script><script src="mock.js" defer></script>
+<style>
+  .copy { position: absolute; left: 22px; right: 22px; top: 44px; font-size: 17px; line-height: 1.6; }
+  .sheet { top: 112px; }
+  .head { display: flex; align-items: center; gap: 12px; padding: 6px 4px 10px var(--gutter); }
+  .head .cover { width: 36px; flex: none; border-radius: 4px; }
+  .head b { display: block; font-family: var(--font-display); font-size: var(--text-lg); font-weight: 600; line-height: 1.2; }
+  .head span { font-size: var(--text-xs); color: var(--muted); }
+  .list { padding: 8px 8px 0; overflow: hidden; flex: 1; }
+  .toc { height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 16px; border-radius: var(--radius-sm); font-size: var(--text-md); position: relative; }
+  .toc .pg { margin-left: auto; font-size: var(--text-sm); color: var(--muted); }
+  .toc.l2 { padding-left: 36px; color: var(--muted); font-size: var(--text-sm); height: 44px; }
+  .toc.cur { background: var(--selected); font-weight: 500; }
+  .toc.cur::before { content: ''; position: absolute; left: 4px; top: 14px; bottom: 14px; width: 3px; border-radius: 2px; background: var(--accent); }
+  .toc.cur .pg { color: var(--text); }
+  .toc .here { font-size: var(--text-xs); color: var(--accent); font-weight: 600; margin-left: 8px; }
+  .foot { border-top: 1px solid var(--border-soft); padding: 8px var(--gutter) 32px; display: flex; gap: 8px; align-items: center; }
+  .foot .muted { font-size: var(--text-xs); flex: 1; }
+</style>
+</head>
+<body>
+<div class="page reflow"><div class="copy">
+  <p class="first">clinch my oath, because of the dread in my soul. A wild, mystical, sympathetical feeling was in me; Ahab’s quenchless feud seemed mine. With greedy ears I learned the history of that murderous monster against whom I and all the others had taken our oaths of violence and revenge.</p>
+  <p>For some time past, though at intervals only, the unaccompanied, secluded White Whale had haunted those uncivilized seas mostly frequented by the Sperm Whale fishermen.</p>
+</div></div>
+<div data-statusbar></div>
+<div class="scrim"></div>
+<div class="sheet">
+  <div class="handle"></div>
+  <div class="head">
+    <div class="cover"><img src="/public/fixtures/covers/moby-dick.jpg"></div>
+    <div class="grow"><b class="ellip">Moby-Dick; or, The Whale</b><span>135 chapters · 42% read</span></div>
+    <button class="iconbtn" aria-label="Go to page"><i data-i="hash"></i></button>
+  </div>
+  <div class="tabs"><span class="on">Contents</span><span>Bookmarks <span class="n">3</span></span><span>Highlights <span class="n">12</span></span></div>
+  <div class="list">
+    <div class="toc">36 · The Quarter-Deck<span class="pg tabular">181</span></div>
+    <div class="toc">37 · Sunset<span class="pg tabular">190</span></div>
+    <div class="toc">38 · Dusk<span class="pg tabular">192</span></div>
+    <div class="toc">39 · First Night-Watch<span class="pg tabular">193</span></div>
+    <div class="toc">40 · Midnight, Forecastle<span class="pg tabular">194</span></div>
+    <div class="toc cur">41 · Moby Dick<span class="here">You’re here</span><span class="pg tabular">203</span></div>
+    <div class="toc l2">The legend of the White Whale<span class="pg tabular">207</span></div>
+    <div class="toc l2">Ahab’s monomania<span class="pg tabular">212</span></div>
+    <div class="toc">42 · The Whiteness of the Whale<span class="pg tabular">216</span></div>
+    <div class="toc">43 · Hark!<span class="pg tabular">225</span></div>
+    <div class="toc">44 · The Chart<span class="pg tabular">227</span></div>
+    <div class="toc">45 · The Affidavit<span class="pg tabular">232</span></div>
+    <div class="toc">46 · Surmises<span class="pg tabular">240</span></div>
+  </div>
+</div>
+<div data-navbar></div>
+</body>
+</html>

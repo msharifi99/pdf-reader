@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en" data-form="phone">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Phone · Sync status</title>
+<link rel="stylesheet" href="mock.css">
+<script src="/__icons.js"></script><script src="mock.js" defer></script>
+<style>
+  .scroll { position: absolute; inset: 0; padding-top: 32px; }
+  .appbar .title { flex: 1; }
+  .hero { margin: 8px var(--gutter) 8px; padding: 18px; border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--border-soft); }
+  .hero .top { display: flex; align-items: center; gap: 14px; }
+  .hero .badge { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in oklab, var(--success) 18%, transparent); color: var(--success); }
+  .hero b { display: block; font-size: var(--text-lg); font-weight: 600; }
+  .hero span { font-size: var(--text-sm); color: var(--muted); }
+  .hero .stats { display: flex; gap: 0; margin-top: 16px; border-top: 1px solid var(--border-soft); padding-top: 14px; }
+  .hero .stats div { flex: 1; }
+  .hero .stats strong { display: block; font-size: var(--text-lg); font-weight: 600; }
+  .hero .stats small { font-size: var(--text-xs); color: var(--muted); }
+  .sec { padding: 20px var(--gutter) 6px; }
+  .listrow { min-height: 64px; }
+  .listrow .end { margin-left: auto; }
+  .listrow b { display: block; font-weight: 400; }
+  .store { padding: 4px var(--gutter) 8px; }
+  .store .bar { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; display: flex; }
+  .store .bar b { background: var(--accent); }
+  .store .bar b + b { background: color-mix(in oklab, var(--accent) 45%, var(--track)); }
+  .store .leg { display: flex; justify-content: space-between; font-size: var(--text-xs); color: var(--muted); margin-top: 8px; }
+  .danger { color: var(--danger); }
+</style>
+</head>
+<body>
+<div data-statusbar></div>
+<div class="scroll">
+  <div class="appbar"><button class="iconbtn text" aria-label="Back"><i data-i="back"></i></button><span class="title">Sync</span><button class="btn subtle"><i data-i="sync" data-s="18"></i>Sync now</button></div>
+  <div class="hero">
+    <div class="top"><span class="badge"><i data-i="cloud-check" data-s="24"></i></span><div><b>Up to date</b><span>Last synced 2 min ago over Wi-Fi</span></div></div>
+    <div class="stats"><div><strong class="tabular">1,204</strong><small>books in your library</small></div><div><strong class="tabular">86</strong><small>on this phone</small></div><div><strong class="tabular">3</strong><small>devices</small></div></div>
+  </div>
+  <div class="sec caps">Downloads on this phone</div>
+  <div class="store">
+    <div class="bar"><b style="width:22%"></b><b style="width:9%"></b></div>
+    <div class="leg tabular"><span>1.2 GB used · 0.5 GB kept</span><span>Limit 4 GB</span></div>
+  </div>
+  <div class="listrow"><div class="grow"><b>Storage limit</b><div class="sub">Oldest unkept downloads make room</div></div><span class="sub end">4 GB</span></div>
+  <div class="listrow"><div class="grow"><b>Books I’m reading elsewhere</b><div class="sub">Download them here on the next sync</div></div><span class="switch on end"></span></div>
+  <div class="listrow"><div class="grow"><b>Download on Wi-Fi only</b><div class="sub">Opening a book still downloads it</div></div><span class="switch on end"></span></div>
+  <div class="sec caps">This phone</div>
+  <div class="listrow"><div class="grow"><b>Name</b><div class="sub">Pixel 8</div></div></div>
+  <div class="listrow"><div class="grow"><b>Server</b><div class="sub">quire.homelab.rebbin.dev · LAN</div></div></div>
+  <div class="listrow danger">Unpair this phone…</div>
+</div>
+<div data-navbar></div>
+</body>
+</html>

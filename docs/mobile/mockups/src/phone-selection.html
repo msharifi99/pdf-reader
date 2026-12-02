@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" data-form="phone">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Phone · Selection menu</title>
+<link rel="stylesheet" href="mock.css">
+<script src="/__icons.js"></script><script src="mock.js" defer></script>
+<style>
+  .copy { position: absolute; left: 22px; right: 22px; top: 44px; font-size: 17px; line-height: 1.6; }
+  .status-line { bottom: 14px; padding: 0 22px; }
+  .hd { display: inline-block; width: 0; height: 1.2em; vertical-align: -0.2em; position: relative; }
+  .hd::before { content: ''; position: absolute; left: -1px; top: 0; bottom: -2px; width: 2px; background: var(--accent); }
+  .hd::after { content: ''; position: absolute; top: calc(100% + 1px); width: 20px; height: 20px; background: var(--accent); }
+  .hd.s::after { right: -1px; border-radius: 50% 0 50% 50%; }
+  .hd.e::after { left: -1px; border-radius: 0 50% 50% 50%; }
+  .selmenu {
+    position: absolute; z-index: 400; left: 16px; right: 16px; height: 56px; display: flex; align-items: center; padding: 0 4px 0 10px;
+    border-radius: var(--radius-lg); background: var(--flyout-bg); border: 1px solid var(--border); box-shadow: var(--shadow-3);
+  }
+  .sw { width: 40px; height: 48px; display: grid; place-items: center; }
+  .sw i, .sw span { display: block; width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--text) 18%, transparent); }
+  .sep { width: 1px; height: 28px; background: var(--border); margin: 0 6px; }
+  .selmenu .iconbtn { width: 46px; color: var(--text); }
+  .caret { position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; background: var(--flyout-bg); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); transform: translateX(-50%) rotate(45deg); }
+  .toast { bottom: 52px; }
+</style>
+</head>
+<body>
+<div class="page reflow"><div class="copy">
+  <p class="first">clinch my oath, because of the dread in my soul. A wild, mystical, sympathetical feeling was in me; Ahab’s quenchless feud seemed mine. With greedy ears I learned the history of that murderous monster against whom I and all the others had taken our oaths of violence and revenge.</p>
+  <p>For some time past, though at intervals only, <mark class="hl g">the unaccompanied, secluded White Whale had haunted those uncivilized seas</mark> mostly frequented by the Sperm Whale fishermen. But not all of them knew of his existence; only a few of them, comparatively, had knowingly seen him; while the number who as yet had actually and knowingly given battle to him, was small indeed.</p>
+  <p>For, owing to the large number of whale-cruisers; the disorderly way they were sprinkled over the entire watery circumference, many of them <span class="hd s"></span><mark class="sel">adventurously pushing their quest along solitary latitudes</mark><span class="hd e"></span>, so as seldom or never for a whole twelvemonth or more on a stretch, to encounter a single news-telling sail of any sort; the inordinate length of each separate voyage.</p>
+</div></div>
+<div class="selmenu" style="top:508px">
+  <span class="sw"><span style="background:var(--ink-yellow)"></span></span>
+  <span class="sw"><span style="background:var(--ink-green)"></span></span>
+  <span class="sw"><span style="background:var(--ink-blue)"></span></span>
+  <span class="sw"><span style="background:var(--ink-pink)"></span></span>
+  <span class="sep"></span>
+  <button class="iconbtn" aria-label="Add note"><i data-i="note" data-s="22"></i></button>
+  <button class="iconbtn" aria-label="Copy"><i data-i="copy" data-s="22"></i></button>
+  <button class="iconbtn" aria-label="Look up"><i data-i="dictionary" data-s="22"></i></button>
+  <button class="iconbtn" aria-label="More"><i data-i="more" data-s="22"></i></button>
+  <span class="caret"></span>
+</div>
+<div class="status-line tabular"><span>9 min left in chapter</span><span>214 / 512</span></div>
+<div class="progressline"><b style="width:42%"></b></div>
+</body>
+</html>

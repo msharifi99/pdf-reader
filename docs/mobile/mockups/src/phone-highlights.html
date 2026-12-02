@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en" data-form="phone">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Phone · Highlights</title>
+<link rel="stylesheet" href="mock.css">
+<script src="/__icons.js"></script><script src="mock.js" defer></script>
+<style>
+  .scroll { position: absolute; inset: 0; padding-top: 32px; }
+  header { height: 64px; display: flex; align-items: center; padding: 0 4px 0 var(--gutter); }
+  header h1 { font-size: var(--text-2xl); flex: 1; }
+  .search { padding: 0 var(--gutter); }
+  .chips { padding: 12px var(--gutter) 4px; align-items: center; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--text) 18%, transparent); }
+  .book { display: flex; align-items: center; gap: 12px; padding: 20px var(--gutter) 8px; }
+  .book .cover { width: 32px; flex: none; border-radius: 3px; }
+  .book b { display: block; font-size: var(--text-md); font-weight: 600; }
+  .book span { font-size: var(--text-xs); color: var(--muted); }
+  .hlc { margin: 8px var(--gutter) 0; padding: 12px 14px 12px 16px; border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--border-soft); position: relative; }
+  .hlc::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 2px 2px 0; background: var(--c); }
+  .hlc q { display: block; font-family: var(--font-serif); font-size: 15.5px; line-height: 1.5; quotes: none; }
+  .hlc q mark { padding: 1px 0; }
+  .hlc .note { display: flex; gap: 8px; font-size: var(--text-sm); margin-top: 8px; line-height: 1.45; }
+  .hlc .note .ic { color: var(--muted); margin-top: 1px; }
+  .hlc .m { font-size: var(--text-xs); color: var(--muted); margin-top: 8px; }
+</style>
+</head>
+<body>
+<div data-statusbar></div>
+<div class="scroll">
+  <header><h1>Highlights</h1><button class="iconbtn" aria-label="Export"><i data-i="export"></i></button></header>
+  <div class="search"><div class="field"><i data-i="search" data-s="20" class="muted"></i><span class="ph">Search 214 highlights and notes</span></div></div>
+  <div class="chips">
+    <span class="chip on">All</span><span class="chip"><i data-i="note" data-s="16"></i>Notes</span>
+    <span class="chip"><span class="dot" style="background:var(--ink-yellow)"></span></span>
+    <span class="chip"><span class="dot" style="background:var(--ink-green)"></span></span>
+    <span class="chip"><span class="dot" style="background:var(--ink-blue)"></span></span>
+    <span class="chip"><span class="dot" style="background:var(--ink-pink)"></span></span>
+  </div>
+  <div class="book"><div class="cover"><img src="/public/fixtures/covers/moby-dick.jpg"></div><div><b>Moby-Dick; or, The Whale</b><span>12 highlights · 3 notes · today</span></div></div>
+  <div class="hlc" style="--c:var(--ink-blue)">
+    <q>the inordinate length of each separate voyage; the irregularity of the times of sailing from home</q>
+    <div class="note"><i data-i="note" data-s="16"></i><span>Why the legend spread so slowly: whalers were out of contact for years.</span></div>
+    <div class="m">Ch. 41 · Moby Dick · p. 207 · 9:12 pm</div>
+  </div>
+  <div class="hlc" style="--c:var(--ink-yellow)">
+    <q>the unaccompanied, secluded White Whale had haunted those uncivilized seas</q>
+    <div class="m">Ch. 41 · Moby Dick · p. 206 · 9:05 pm</div>
+  </div>
+  <div class="book"><div class="cover"><img src="/public/fixtures/covers/walden.jpg"></div><div><b>Walden</b><span>31 highlights · 8 notes · 2 Nov</span></div></div>
+  <div class="hlc" style="--c:var(--ink-green)">
+    <q>I went to the woods because I wished to live deliberately, to front only the essential facts of life</q>
+    <div class="m">Where I Lived, and What I Lived For · p. 88 · 2 Nov</div>
+  </div>
+</div>
+<nav class="bottomnav">
+  <a><span class="pill"><i data-i="library"></i></span>Library</a>
+  <a class="on"><span class="pill"><i data-i="highlight"></i></span>Highlights</a>
+  <a><span class="pill"><i data-i="search"></i></span>Search</a>
+</nav>
+<div data-navbar></div>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" data-form="phone">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Phone · Lookup sheet</title>
+<link rel="stylesheet" href="mock.css">
+<script src="/__icons.js"></script><script src="mock.js" defer></script>
+<style>
+  .copy { position: absolute; left: 22px; right: 22px; top: 44px; font-size: 17px; line-height: 1.6; }
+  .sheet { top: 452px; }
+  .word { padding: 10px var(--gutter) 0; display: flex; align-items: baseline; gap: 10px; }
+  .word h2 { font-family: var(--font-display); font-size: 28px; font-weight: 600; }
+  .word span { color: var(--muted); font-size: var(--text-sm); font-style: italic; font-family: var(--font-serif); }
+  .defs { padding: 10px var(--gutter) 0; font-size: var(--text-md); line-height: 1.5; }
+  .defs ol { padding-left: 20px; margin: 0; }
+  .defs li { margin-bottom: 8px; }
+  .defs li::marker { color: var(--muted); font-size: var(--text-sm); }
+  .defs .ex { display: block; color: var(--muted); font-family: var(--font-serif); font-style: italic; font-size: 15px; }
+  .syn { padding: 4px var(--gutter) 0; font-size: var(--text-sm); color: var(--muted); }
+  .syn b { color: var(--text); font-weight: 500; }
+  .sfoot { margin-top: auto; display: flex; gap: 8px; padding: 12px var(--gutter) 36px; border-top: 1px solid var(--border-soft); }
+  .sfoot .btn { flex: 1; }
+</style>
+</head>
+<body>
+<div class="page reflow"><div class="copy">
+  <p class="first">clinch my oath, because of the dread in my soul. A wild, mystical, sympathetical feeling was in me; Ahab’s <mark class="sel">quenchless</mark> feud seemed mine. With greedy ears I learned the history of that murderous monster against whom I and all the others had taken our oaths of violence and revenge.</p>
+  <p>For some time past, though at intervals only, the unaccompanied, secluded White Whale had haunted those uncivilized seas mostly frequented by the Sperm Whale fishermen.</p>
+</div></div>
+<div class="scrim" style="background:color-mix(in oklab, var(--shadow) 18%, transparent)"></div>
+<div class="sheet">
+  <div class="handle"></div>
+  <div class="tabs"><span class="on">Dictionary</span><span>Wikipedia</span></div>
+  <div class="word"><h2>quenchless</h2><span>adjective</span></div>
+  <div class="defs"><ol>
+    <li>Impossible to quench or put out; never satisfied.<span class="ex">“a quenchless thirst for revenge”</span></li>
+    <li>Of a fire or light: burning without end.</li>
+  </ol></div>
+  <div class="syn">Similar <b>unquenchable, insatiable, unappeasable</b></div>
+  <div class="sfoot">
+    <button class="btn"><i data-i="highlight" data-s="18"></i>Highlight</button>
+    <button class="btn"><i data-i="search" data-s="18"></i>Find in book</button>
+    <button class="btn"><i data-i="copy" data-s="18"></i>Copy</button>
+  </div>
+</div>
+<div data-navbar></div>
+</body>
+</html>

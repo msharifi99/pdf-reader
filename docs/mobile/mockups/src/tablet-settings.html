@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en" data-form="tablet">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Tablet · Settings (Reading)</title>
+<link rel="stylesheet" href="mock.css">
+<script src="/__icons.js"></script><script src="mock.js" defer></script>
+<style>
+  .rail { top: 32px; padding-top: 20px; }
+  .rail .sp { flex: 1; }
+  .nav { position: absolute; top: 32px; bottom: 0; left: var(--rail-w); width: 300px; border-right: 1px solid var(--border-soft); padding: 16px 12px; }
+  .nav h1 { font-size: var(--text-xl); padding: 8px 12px 16px; }
+  .nav .field { height: 44px; font-size: var(--text-sm); margin: 0 4px 12px; }
+  .ni { height: 48px; display: flex; align-items: center; gap: 14px; padding: 0 12px; border-radius: var(--radius-sm); font-size: var(--text-md); color: var(--text); position: relative; }
+  .ni .ic { color: var(--muted); }
+  .ni.on { background: var(--selected); font-weight: 500; }
+  .ni.on::before { content: ''; position: absolute; left: 2px; top: 14px; bottom: 14px; width: 3px; border-radius: 2px; background: var(--accent); }
+  .ni.on .ic { color: var(--text); }
+  .detail { position: absolute; top: 32px; bottom: 0; left: calc(var(--rail-w) + 300px); right: 0; padding: 28px 48px; overflow: hidden; }
+  .detail .in { max-width: 720px; }
+  .detail h2 { font-size: var(--text-xl); }
+  .detail .lead { color: var(--muted); font-size: var(--text-sm); margin-top: 4px; }
+  .sec { margin-top: 28px; margin-bottom: 4px; }
+  .sr { display: flex; align-items: center; gap: 24px; min-height: 72px; border-bottom: 1px solid var(--border-soft); }
+  .sr:last-child { border-bottom: 0; }
+  .sr .l { flex: 1; }
+  .sr .l b { display: block; font-size: var(--text-md); font-weight: 500; }
+  .sr .l span { display: block; font-size: var(--text-sm); color: var(--muted); margin-top: 2px; line-height: 1.4; }
+  .zones { display: flex; gap: 14px; padding: 8px 0 18px; }
+  .zone { width: 96px; text-align: center; font-size: var(--text-xs); color: var(--muted); }
+  .zone .d { height: 124px; border-radius: 10px; border: 1px solid var(--border); position: relative; overflow: hidden; margin-bottom: 8px; background: var(--surface); }
+  .zone.on .d { border: 2px solid var(--accent); }
+  .zone.on { color: var(--text); font-weight: 500; }
+  .zone .p { position: absolute; background: color-mix(in oklab, var(--text) 9%, transparent); display: grid; place-items: center; font-size: 9px; font-weight: 600; color: var(--muted); letter-spacing: .04em; }
+  .zone .n { position: absolute; display: grid; place-items: center; font-size: 9px; font-weight: 600; color: var(--muted); letter-spacing: .04em; }
+  .zone .c { position: absolute; border-radius: 6px; border: 1px dashed var(--border-strong); display: grid; place-items: center; font-size: 8.5px; font-weight: 600; color: var(--muted); }
+  .seg { height: 36px; }
+</style>
+</head>
+<body>
+<div data-statusbar></div>
+<nav class="rail">
+  <svg class="mark" viewBox="0 0 36 36"><rect width="36" height="36" rx="9" fill="var(--accent)"/><path d="M11 10.5h11.5a2.5 2.5 0 0 1 2.5 2.5v9.5L20 26.5H11a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1z" fill="none" stroke="var(--on-accent)" stroke-width="2" stroke-linejoin="round"/><path d="M19.5 22.5l5 4" stroke="var(--on-accent)" stroke-width="2" stroke-linecap="round"/></svg>
+  <a><span class="pill"><i data-i="library"></i></span>Library</a>
+  <a><span class="pill"><i data-i="highlight"></i></span>Highlights</a>
+  <a><span class="pill"><i data-i="search"></i></span>Search</a>
+  <span class="sp"></span>
+  <a><span class="pill"><i data-i="cloud-check"></i></span>Synced</a>
+  <a class="on"><span class="pill"><i data-i="settings"></i></span>Settings</a>
+</nav>
+<div class="nav">
+  <h1>Settings</h1>
+  <div class="field"><i data-i="search" data-s="18" class="muted"></i><span class="ph">Search settings</span></div>
+  <div class="ni"><i data-i="theme" data-s="20"></i>Appearance</div>
+  <div class="ni on"><i data-i="book-open" data-s="20"></i>Reading</div>
+  <div class="ni"><i data-i="text-size" data-s="20"></i>Text</div>
+  <div class="ni"><i data-i="speaker" data-s="20"></i>Read aloud &amp; lookup</div>
+  <div class="ni"><i data-i="keyboard" data-s="20"></i>Keyboard</div>
+  <div class="ni"><i data-i="folder" data-s="20"></i>Library &amp; storage</div>
+  <div class="ni"><i data-i="sync" data-s="20"></i>Sync</div>
+  <div class="ni"><i data-i="export" data-s="20"></i>Data &amp; backup</div>
+  <div class="ni"><i data-i="info" data-s="20"></i>About</div>
+</div>
+<div class="detail"><div class="in">
+  <h2>Reading</h2>
+  <div class="lead">Turning pages, tap zones and what stays on screen.</div>
+  <div class="sec caps">Tap zones</div>
+  <div class="zones">
+    <div class="zone on"><div class="d"><span class="p" style="inset:0 70% 0 0"><i data-i="chevron-left" data-s="16"></i></span><span class="n" style="inset:0 0 0 30%;padding-left:40%"><i data-i="chevron-right" data-s="16"></i></span><span class="c" style="left:30%;right:22%;top:36%;bottom:36%"></span></div>Edges</div>
+    <div class="zone"><div class="d"><span class="p" style="inset:0 50% 0 0"><i data-i="chevron-left" data-s="16"></i></span><span class="n" style="inset:0 0 0 50%"><i data-i="chevron-right" data-s="16"></i></span><span class="c" style="left:28%;right:28%;top:36%;bottom:36%"></span></div>Halves</div>
+    <div class="zone"><div class="d"><span class="p" style="inset:0 0 50% 0;padding-bottom:30%"><i data-i="chevron-up" data-s="16"></i></span><span class="n" style="inset:50% 0 0 0;padding-top:30%"><i data-i="chevron-down" data-s="16"></i></span><span class="c" style="left:22%;right:22%;top:40%;bottom:40%"></span></div>Top / bottom</div>
+    <div class="zone"><div class="d"><span class="n" style="inset:0;padding-left:50%"><i data-i="chevron-right" data-s="16"></i></span><span class="c" style="left:22%;right:40%;top:36%;bottom:36%"></span></div>Forward only</div>
+  </div>
+  <div class="sr"><div class="l"><b>Mirror for left hand</b><span>Swap the back and next sides.</span></div><span class="switch"></span></div>
+  <div class="sr"><div class="l"><b>Page turn</b><span>Swipe always turns pages. Reduce motion makes every turn instant.</span></div><div class="seg"><span class="on">Slide</span><span>Fade</span><span>None</span></div></div>
+  <div class="sr"><div class="l"><b>Volume keys turn pages</b><span>While a book is open and read-aloud is off.</span></div><span class="switch"></span></div>
+  <div class="sr"><div class="l"><b>Keep the screen on</b><span>While a book is open, the screen doesn’t time out.</span></div><div class="seg"><span>Off</span><span class="on">10 min</span><span>Always</span></div></div>
+  <div class="sr"><div class="l"><b>Show status bar</b><span>Clock and battery stay visible while you read.</span></div><span class="switch"></span></div>
+  <div class="sr"><div class="l"><b>Two pages in landscape</b><span>Books and PDFs show a spread when the screen is wide enough.</span></div><span class="switch on"></span></div>
+</div></div>
+<div data-navbar></div>
+</body>
+</html>

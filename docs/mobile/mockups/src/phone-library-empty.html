@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" data-form="phone">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Phone · Library (empty)</title>
+<link rel="stylesheet" href="mock.css">
+<script src="/__icons.js"></script><script src="mock.js" defer></script>
+<style>
+  header { position: absolute; top: 32px; left: 0; right: 0; height: 64px; display: flex; align-items: center; padding: 0 4px 0 var(--gutter); }
+  header h1 { font-size: var(--text-2xl); flex: 1; }
+  .empty { position: absolute; left: 32px; right: 32px; top: 236px; text-align: center; display: flex; flex-direction: column; align-items: center; }
+  .art { width: 132px; height: 112px; position: relative; margin-bottom: 28px; }
+  .art .c { position: absolute; bottom: 0; width: 64px; aspect-ratio: 2/3; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); box-shadow: var(--shadow-cover); }
+  .art .c:nth-child(1) { left: 4px; transform: rotate(-9deg); }
+  .art .c:nth-child(2) { right: 4px; transform: rotate(8deg); }
+  .art .c:nth-child(3) { left: 34px; bottom: 6px; background: var(--surface); display: grid; place-items: center; color: var(--accent); }
+  .empty h2 { font-family: var(--font-display); font-size: var(--text-3xl); font-weight: 600; line-height: 1.15; }
+  .empty p { color: var(--muted); font-size: var(--text-md); line-height: 1.5; margin: 12px 0 28px; }
+  .empty .btn { width: 100%; }
+  .empty .btn + .btn { margin-top: 10px; }
+  .pair { margin-top: 20px; font-size: var(--text-sm); color: var(--muted); }
+  .pair a { color: var(--accent); font-weight: 600; text-decoration: none; }
+</style>
+</head>
+<body>
+<div data-statusbar></div>
+<header><h1 class="display">Good evening</h1><button class="iconbtn" aria-label="Settings"><i data-i="settings"></i></button></header>
+<div class="empty">
+  <div class="art"><span class="c"></span><span class="c"></span><span class="c"><i data-i="plus" data-s="28"></i></span></div>
+  <h2>Bring your books</h2>
+  <p>Import PDFs, EPUBs and comics from this phone, or choose a folder that Quire checks each time you open it.</p>
+  <button class="btn lg primary"><i data-i="import" data-s="20"></i>Import books</button>
+  <button class="btn lg"><i data-i="folder" data-s="20"></i>Add a folder</button>
+  <div class="pair">Have a Quire Server? <a>Pair this phone</a></div>
+</div>
+<nav class="bottomnav">
+  <a class="on"><span class="pill"><i data-i="library"></i></span>Library</a>
+  <a><span class="pill"><i data-i="highlight"></i></span>Highlights</a>
+  <a><span class="pill"><i data-i="search"></i></span>Search</a>
+</nav>
+<div data-navbar></div>
+</body>
+</html>

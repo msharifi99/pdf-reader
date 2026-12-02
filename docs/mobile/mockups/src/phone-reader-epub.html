@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en" data-form="phone">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Phone · Reader (EPUB, chrome shown)</title>
+<link rel="stylesheet" href="mock.css">
+<script src="/__icons.js"></script><script src="mock.js" defer></script>
+<style>
+  .copy { position: absolute; left: 22px; right: 22px; top: 64px; font-size: 17px; line-height: 1.6; }
+  .chrome.top { padding-top: 32px; }
+  .chrome.top .appbar { padding: 0 4px; }
+  .ttl { flex: 1; min-width: 0; padding-left: 4px; }
+  .ttl b { display: block; font-size: var(--text-md); font-weight: 600; line-height: 1.25; }
+  .ttl span { display: block; font-size: var(--text-xs); color: var(--muted); }
+  .chrome.bottom { padding-bottom: 24px; }
+  .chap { display: flex; justify-content: space-between; align-items: center; padding: 10px 20px 0; font-size: var(--text-xs); color: var(--muted); }
+  .chap b { color: var(--text); font-weight: 500; font-size: var(--text-sm); }
+  .scrubrow { display: flex; align-items: center; gap: 4px; padding: 0 4px; }
+  .scrubrow .scrub { flex: 1; }
+  .pages { display: flex; justify-content: space-between; padding: 0 20px 4px; font-size: var(--text-xs); color: var(--muted); margin-top: -4px; }
+  .tools { border-top: 1px solid var(--border-soft); padding: 2px 8px 0; }
+</style>
+</head>
+<body>
+<div class="page reflow">
+  <div class="copy">
+    <p class="first">I, Ishmael, was one of that crew; my shouts had gone up with the rest; my oath had been welded with theirs; and stronger I shouted, and more did I hammer and clinch my oath, because of the dread in my soul. A wild, mystical, sympathetical feeling was in me; Ahab’s quenchless feud seemed mine. With greedy ears I learned the history of that murderous monster against whom I and all the others had taken our oaths of violence and revenge.</p>
+    <p>For some time past, though at intervals only, the unaccompanied, secluded White Whale had haunted those uncivilized seas mostly frequented by the Sperm Whale fishermen. But not all of them knew of his existence; only a few of them, comparatively, had knowingly seen him; while the number who as yet had actually and knowingly given battle to him, was small indeed.</p>
+    <p>For, owing to the large number of whale-cruisers; the disorderly way they were sprinkled over the entire watery circumference, many of them adventurously pushing their quest along solitary latitudes, so as seldom or never for a whole twelvemonth or more on a stretch, to encounter a single news-telling sail of any sort; the inordinate length of each separate voyage.</p>
+  </div>
+</div>
+
+<div data-statusbar style="color:var(--text)"></div>
+<div class="chrome top">
+  <div class="appbar">
+    <button class="iconbtn text" aria-label="Back to library"><i data-i="back"></i></button>
+    <div class="ttl"><b class="ellip">Moby-Dick; or, The Whale</b><span class="ellip">Chapter 41 · Moby Dick</span></div>
+    <button class="iconbtn" aria-label="Search in book"><i data-i="search"></i></button>
+    <button class="iconbtn" aria-label="Bookmark this page"><i data-i="bookmark"></i></button>
+    <button class="iconbtn" aria-label="More"><i data-i="more-vertical"></i></button>
+  </div>
+</div>
+
+<div class="chrome bottom">
+  <div class="chap"><b class="ellip">Moby Dick</b><span class="tabular">9 min left in chapter</span></div>
+  <div class="scrubrow">
+    <button class="iconbtn" aria-label="Previous chapter"><i data-i="skip-back" data-s="20"></i></button>
+    <div class="scrub"><div class="track">
+      <span class="fill" style="width:42%"></span>
+      <span class="tick" style="left:8%"></span><span class="tick" style="left:19%"></span><span class="tick" style="left:31%"></span><span class="tick" style="left:39%"></span><span class="tick" style="left:55%"></span><span class="tick" style="left:68%"></span><span class="tick" style="left:81%"></span><span class="tick" style="left:93%"></span>
+      <span class="knob" style="left:42%"></span></div></div>
+    <button class="iconbtn" aria-label="Next chapter"><i data-i="skip-forward" data-s="20"></i></button>
+  </div>
+  <div class="pages tabular"><span>Page 214 of 512</span><span>42% · 6 h 12 min left</span></div>
+  <div class="tools">
+    <button class="tool"><i data-i="toc"></i>Contents</button>
+    <button class="tool"><i data-i="text-size"></i>Text</button>
+    <button class="tool"><i data-i="theme"></i>Theme</button>
+    <button class="tool"><i data-i="speaker"></i>Listen</button>
+    <button class="tool"><i data-i="annotations"></i>Notes</button>
+  </div>
+</div>
+<div data-navbar></div>
+</body>
+</html>

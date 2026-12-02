@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en" data-form="tablet">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Tablet · Library</title>
+<link rel="stylesheet" href="mock.css">
+<script src="/__icons.js"></script><script src="mock.js" defer></script>
+<style>
+  .rail { top: 32px; padding-top: 20px; }
+  .rail .sp { flex: 1; }
+  .main { position: absolute; inset: 32px 0 0 var(--rail-w); padding: 0 var(--gutter); overflow: hidden; }
+  header { display: flex; align-items: center; gap: 8px; height: 88px; }
+  header h1 { font-size: var(--text-2xl); flex: 1; }
+  header .field { width: 340px; height: 44px; font-size: var(--text-sm); }
+  /* portrait: greeting + Add on the first row, the toolbar (search grows) on a second row */
+  [data-orientation='portrait'] header { flex-wrap: wrap; height: auto; padding: 20px 0 4px; row-gap: 16px; }
+  [data-orientation='portrait'] header h1 { flex: 0 0 calc(100% - 108px); order: 0; }
+  [data-orientation='portrait'] header .btn { order: 1; }
+  [data-orientation='portrait'] header .field { order: 2; flex: 1; width: auto; }
+  [data-orientation='portrait'] header .seg, [data-orientation='portrait'] header .ctrl { order: 3; }
+  [data-orientation='portrait'] .section { margin-top: 16px; }
+  .ctrl { display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 12px; border-radius: var(--radius-md); font-size: var(--text-sm); font-weight: 500; }
+  .ctrl .ic { color: var(--muted); }
+  .seg.v { height: 44px; }
+  .seg.v > * { padding: 0 10px; }
+  .section { display: flex; align-items: center; height: 32px; margin-top: 4px; }
+  .cr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin-top: 12px; }
+  [data-orientation='portrait'] .cr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-orientation='portrait'] .cr > :nth-child(3) { display: none; }
+  .hero { display: flex; gap: 18px; }
+  .hero .cover { width: 100px; flex: none; }
+  .hero .m { flex: 1; min-width: 0; display: flex; flex-direction: column; padding-top: 6px; }
+  .hero h3 { font-family: var(--font-display); font-size: 19px; line-height: 1.2; font-weight: 600; }
+  .hero .by { font-size: var(--text-sm); color: var(--muted); margin-top: 4px; }
+  .hero .pg { display: flex; align-items: center; gap: 10px; margin-top: auto; }
+  .hero .pg .progress { flex: 1; }
+  .hero .left { font-size: var(--text-xs); color: var(--muted); margin-top: 6px; }
+  .shelf { display: flex; align-items: center; gap: 16px; margin-top: 36px; }
+  .shelf .chips { flex: 1; justify-content: flex-end; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); column-gap: 24px; row-gap: 28px; margin-top: 20px; }
+  .tile .t { font-size: var(--text-sm); font-weight: 500; margin-top: 10px; }
+  .tile .m { display: flex; justify-content: space-between; gap: 6px; font-size: var(--text-xs); color: var(--muted); margin-top: 1px; }
+  .tile .m span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .m span:last-child { flex: none; }
+  .sync { position: relative; }
+  .sync .dot { position: absolute; right: 18px; top: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 2px var(--bg); }
+</style>
+</head>
+<body>
+<div data-statusbar></div>
+<nav class="rail">
+  <svg class="mark" viewBox="0 0 36 36"><rect width="36" height="36" rx="9" fill="var(--accent)"/><path d="M11 10.5h11.5a2.5 2.5 0 0 1 2.5 2.5v9.5L20 26.5H11a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1z" fill="none" stroke="var(--on-accent)" stroke-width="2" stroke-linejoin="round"/><path d="M19.5 22.5l5 4" stroke="var(--on-accent)" stroke-width="2" stroke-linecap="round"/></svg>
+  <a class="on"><span class="pill"><i data-i="library"></i></span>Library</a>
+  <a><span class="pill"><i data-i="highlight"></i></span>Highlights</a>
+  <a><span class="pill"><i data-i="search"></i></span>Search</a>
+  <span class="sp"></span>
+  <a class="sync"><span class="pill"><i data-i="cloud-check"></i></span><span class="dot"></span>Synced</a>
+  <a><span class="pill"><i data-i="settings"></i></span>Settings</a>
+</nav>
+<main class="main">
+  <header>
+    <h1 class="display">Good evening</h1>
+    <div class="field"><i data-i="search" data-s="20" class="muted"></i><span class="ph">Titles, authors and text</span></div>
+    <div class="seg v"><span class="on"><i data-i="grid" data-s="20"></i></span><span><i data-i="list" data-s="20"></i></span></div>
+    <button class="ctrl"><i data-i="sort" data-s="20"></i>Recent</button>
+    <button class="ctrl"><i data-i="filter" data-s="20"></i>Filter</button>
+    <button class="btn" style="height:44px"><i data-i="plus" data-s="20"></i>Add</button>
+  </header>
+  <div class="section caps">Continue reading</div>
+  <div class="cr">
+    <div class="hero"><div class="cover"><img src="/public/fixtures/covers/moby-dick.jpg"><span class="spine"></span></div>
+      <div class="m"><h3>Moby-Dick; or, The Whale</h3><div class="by">Herman Melville</div>
+        <div class="pg"><div class="progress"><b style="width:42%"></b></div><span class="muted tabular" style="font-size:12px">42%</span></div><div class="left">Ch. 41 · 6 h 12 min left</div></div></div>
+    <div class="hero"><div class="cover"><img src="/public/fixtures/covers/saga-volume-one.jpg"><span class="spine"></span></div>
+      <div class="m"><h3>Saga, Volume One</h3><div class="by">Brian K. Vaughan &amp; Fiona Staples</div>
+        <div class="pg"><div class="progress"><b style="width:66%"></b></div><span class="muted tabular" style="font-size:12px">66%</span></div><div class="left">Issue 4 · 12 min left</div></div></div>
+    <div class="hero"><div class="cover"><img src="/public/fixtures/covers/meditations.jpg"><span class="spine"></span></div>
+      <div class="m"><h3>Meditations</h3><div class="by">Marcus Aurelius</div>
+        <div class="pg"><div class="progress"><b style="width:51%"></b></div><span class="muted tabular" style="font-size:12px">51%</span></div><div class="left">Book VI · 2 h 2 min left</div></div></div>
+  </div>
+  <div class="shelf">
+    <span class="caps">Library · 42</span>
+    <div class="chips">
+      <span class="chip on">All <span class="n">42</span></span><span class="chip">Fiction <span class="n">13</span></span><span class="chip">Comics <span class="n">7</span></span>
+      <span class="chip">Classics <span class="n">8</span></span><span class="chip">Poetry <span class="n">1</span></span><span class="chip">Reference <span class="n">5</span></span>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="tile"><div class="cover"><img src="/public/fixtures/covers/the-left-hand-of-darkness.jpg"><span class="spine"></span><span class="fmt">EPUB</span><span class="bar"><b style="width:68%"></b></span></div><div class="t ellip">The Left Hand of Darkness</div><div class="m"><span>Ursula K. Le Guin</span><span class="tabular">68%</span></div></div>
+    <div class="tile"><div class="cover cloud"><img src="/public/fixtures/covers/dune.jpg"><span class="spine"></span><span class="fmt">EPUB</span><span class="state"><i data-i="cloud" data-s="16"></i></span></div><div class="t ellip">Dune</div><div class="m"><span>Frank Herbert</span><span class="tabular">1.4 MB</span></div></div>
+    <div class="tile"><div class="cover"><img src="/public/fixtures/covers/the-elements-of-typographic-style.jpg"><span class="spine"></span><span class="fmt">PDF</span><span class="bar"><b style="width:74%"></b></span></div><div class="t ellip">The Elements of Typographic Style</div><div class="m"><span>Robert Bringhurst</span><span class="tabular">74%</span></div></div>
+    <div class="tile"><div class="cover"><img src="/public/fixtures/covers/akira-vol-1.jpg"><span class="spine"></span><span class="fmt">CBZ</span><span class="bar"><b style="width:61%"></b></span></div><div class="t ellip">Akira, Vol. 1</div><div class="m"><span>Katsuhiro Otomo</span><span class="tabular">61%</span></div></div>
+    <div class="tile"><div class="cover"><img src="/public/fixtures/covers/invisible-cities.jpg"><span class="spine"></span><span class="fmt">EPUB</span><span class="bar"><b style="width:100%"></b></span></div><div class="t ellip">Invisible Cities</div><div class="m"><span>Italo Calvino</span><span><i data-i="check" data-s="14"></i></span></div></div>
+    <div class="tile"><div class="cover"><img src="/public/fixtures/covers/pride-and-prejudice.jpg"><span class="spine"></span><span class="fmt">EPUB</span></div><div class="t ellip">Pride and Prejudice</div><div class="m"><span>Jane Austen</span><span>New</span></div></div>
+    <div class="tile"><div class="cover"><img src="/public/fixtures/covers/middlemarch.jpg"><span class="spine"></span><span class="fmt">EPUB</span></div><div class="t ellip">Middlemarch</div><div class="m"><span>George Eliot</span><span>New</span></div></div>
+    <div class="tile"><div class="cover cloud"><img src="/public/fixtures/covers/ficciones.jpg"><span class="spine"></span><span class="fmt">EPUB</span><span class="state"><i data-i="cloud" data-s="16"></i></span></div><div class="t ellip">Ficciones</div><div class="m"><span>Jorge Luis Borges</span><span class="tabular">0.9 MB</span></div></div>
+    <div class="tile"><div class="cover"><img src="/public/fixtures/covers/siddhartha.jpg"><span class="spine"></span><span class="fmt">EPUB</span><span class="bar"><b style="width:12%"></b></span></div><div class="t ellip">Siddhartha</div><div class="m"><span>Hermann Hesse</span><span class="tabular">12%</span></div></div>
+    <div class="tile"><div class="cover"><img src="/public/fixtures/covers/the-book-of-tea.jpg"><span class="spine"></span><span class="fmt">EPUB</span></div><div class="t ellip">The Book of Tea</div><div class="m"><span>Kakuzō Okakura</span><span>New</span></div></div>
+    <div class="tile"><div class="cover"><img src="/public/fixtures/covers/leaves-of-grass.jpg"><span class="spine"></span><span class="fmt">EPUB</span></div><div class="t ellip">Leaves of Grass</div><div class="m"><span>Walt Whitman</span><span>New</span></div></div>
+    <div class="tile"><div class="cover"><img src="/public/fixtures/covers/anna-karenina.jpg"><span class="spine"></span><span class="fmt">EPUB</span></div><div class="t ellip">Anna Karenina</div><div class="m"><span>Leo Tolstoy</span><span>New</span></div></div>
+  </div>
+</main>
+<div data-navbar></div>
+</body>
+</html>

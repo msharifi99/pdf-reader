@@ -1,0 +1,181 @@
+/* Mockup stylesheet: real desktop tokens + the mobile deltas + the mobile components described in
+   docs/mobile/DESIGN.md. Served from the repo root by render.mjs. */
+@import '/src/lib/design/tokens.css';
+@import '/node_modules/@fontsource-variable/literata/opsz.css';
+@import '/node_modules/@fontsource-variable/literata/opsz-italic.css';
+@import '/node_modules/@fontsource-variable/source-serif-4/opsz.css';
+@import '/node_modules/@fontsource-variable/inter/opsz.css';
+@import '/node_modules/@fontsource/atkinson-hyperlegible-next/400.css';
+@import '/node_modules/@fontsource/atkinson-hyperlegible-next/600.css';
+@import './tokens.mobile.css';
+
+html, body { height: 100%; }
+body { position: relative; overflow: hidden; font-size: var(--text-sm); }
+.ic { flex: none; }
+.muted { color: var(--muted); }
+.faint { color: var(--faint); }
+.display { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.01em; }
+.caps { font-size: var(--text-2xs); font-weight: 600; letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--muted); }
+.row { display: flex; align-items: center; }
+.grow { flex: 1; min-width: 0; }
+.ellip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------------- system bars ---------------- */
+.statusbar {
+  position: absolute; inset: 0 0 auto 0; height: 32px; z-index: 900;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 20px 0 24px;
+  font-size: 13px; font-weight: 500; color: var(--text);
+}
+.sb-icons { display: flex; gap: 6px; align-items: center; }
+.navbar { position: absolute; inset: auto 0 0 0; height: 24px; z-index: 900; display: grid; place-items: center; }
+.nav-handle { width: 108px; height: 4px; border-radius: 2px; background: var(--text); opacity: .55; }
+
+/* ---------------- buttons ---------------- */
+.btn {
+  height: var(--control-md); padding: 0 18px; border-radius: var(--radius-md); display: inline-flex; align-items: center;
+  justify-content: center; gap: 8px; font-size: var(--text-sm); font-weight: 500; white-space: nowrap;
+  background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+}
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.btn.subtle { background: transparent; border-color: transparent; color: var(--text); }
+.btn.lg { height: var(--control-lg); font-size: var(--text-md); padding: 0 22px; }
+.btn.full { width: 100%; }
+.iconbtn { width: 48px; height: 48px; display: grid; place-items: center; border-radius: var(--radius-full); color: var(--muted); flex: none; }
+.iconbtn.on { color: var(--accent); }
+.iconbtn.text { color: var(--text); }
+
+/* ---------------- chips, segmented, switch, slider ---------------- */
+.chips { display: flex; gap: 8px; overflow: hidden; }
+.chip {
+  height: var(--control-sm); padding: 0 14px; border-radius: var(--radius-full); display: inline-flex; align-items: center; gap: 6px;
+  font-size: var(--text-sm); font-weight: 500; color: var(--text); background: transparent; border: 1px solid var(--border); white-space: nowrap; flex: none;
+}
+.chip .n { color: var(--muted); font-weight: 400; font-size: var(--text-xs); }
+.chip.on { background: var(--accent-soft); border-color: transparent; color: var(--text); }
+.chip.on .n { color: var(--text); opacity: .75; }
+.seg { display: inline-flex; height: var(--control-md); padding: 3px; border-radius: var(--radius-md); background: var(--surface-2); border: 1px solid var(--border-soft); }
+.seg > * { flex: 1; display: grid; place-items: center; padding: 0 14px; border-radius: 9px; font-size: var(--text-sm); font-weight: 500; color: var(--muted); white-space: nowrap; }
+.seg > .on { background: var(--bg); color: var(--text); box-shadow: var(--shadow-1); }
+[data-theme-kind='dark'] .seg > .on { background: color-mix(in oklab, var(--text) 14%, var(--surface-2)); }
+.seg.full { display: flex; width: 100%; }
+.switch { width: 52px; height: 32px; border-radius: 16px; background: var(--track); position: relative; flex: none; border: 1px solid var(--border-strong); }
+.switch::after { content: ''; position: absolute; top: 7px; left: 7px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); }
+.switch.on { background: var(--accent); border-color: transparent; }
+.switch.on::after { left: 25px; top: 4px; width: 24px; height: 24px; background: var(--on-accent); }
+.slider { position: relative; height: 32px; display: flex; align-items: center; }
+.slider .track { height: 4px; border-radius: 2px; background: var(--track); width: 100%; position: relative; }
+.slider .fill { position: absolute; inset: 0 auto 0 0; border-radius: 2px; background: var(--accent); }
+.slider .knob { position: absolute; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 22%, transparent), var(--shadow-1); }
+.progress { height: 3px; border-radius: 2px; background: var(--track); position: relative; overflow: hidden; }
+.progress > b { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 2px; }
+
+/* ---------------- surfaces ---------------- */
+.appbar { height: var(--appbar-h); display: flex; align-items: center; gap: 4px; padding: 0 4px; }
+.appbar .title { font-size: var(--text-lg); font-weight: 600; }
+.bottomnav {
+  position: absolute; inset: auto 0 0 0; height: calc(var(--bottomnav-h) + 24px); padding-bottom: 24px; z-index: 50;
+  display: flex; background: var(--chrome-bg-over); border-top: 1px solid var(--border-soft);
+  backdrop-filter: blur(20px);
+}
+.bottomnav a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: var(--text-xs); font-weight: 500; color: var(--muted); }
+.bottomnav a .pill { width: 56px; height: 30px; border-radius: 15px; display: grid; place-items: center; }
+.bottomnav a.on { color: var(--text); }
+.bottomnav a.on .pill { background: var(--accent-soft); color: var(--text); }
+.rail {
+  position: absolute; inset: 0 auto 0 0; width: var(--rail-w); z-index: 50; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 40px 0 36px; border-right: 1px solid var(--border-soft); background: var(--bg);
+}
+.rail a { width: 64px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: var(--text-xs); font-weight: 500; color: var(--muted); padding: 4px 0; }
+.rail a .pill { width: 56px; height: 32px; border-radius: 16px; display: grid; place-items: center; }
+.rail a.on { color: var(--text); }
+.rail a.on .pill { background: var(--accent-soft); }
+.rail .mark { width: 36px; height: 36px; margin-bottom: 18px; }
+.sheet {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 600; background: var(--surface); border-top-left-radius: var(--radius-xl); border-top-right-radius: var(--radius-xl);
+  border: 1px solid var(--border); border-bottom: 0; box-shadow: var(--shadow-4); display: flex; flex-direction: column;
+}
+.sheet .handle { width: var(--sheet-handle-w); height: var(--sheet-handle-h); border-radius: 2px; background: var(--border-strong); margin: 10px auto 6px; flex: none; }
+.scrim { position: absolute; inset: 0; background: var(--scrim); z-index: 550; }
+.listrow { min-height: var(--row-1); display: flex; align-items: center; gap: 16px; padding: 0 var(--gutter); font-size: var(--text-md); }
+.listrow .ic { color: var(--muted); }
+.listrow .sub { font-size: var(--text-sm); color: var(--muted); line-height: 1.35; }
+.divider { height: 1px; background: var(--border-soft); margin: 0 var(--gutter); }
+.toast {
+  position: absolute; z-index: 700; left: 12px; right: 12px; min-height: 52px; border-radius: var(--radius-md); padding: 0 8px 0 16px; display: flex; align-items: center; gap: 12px;
+  background: var(--flyout-bg); border: 1px solid var(--border); box-shadow: var(--shadow-3); font-size: var(--text-sm);
+}
+.toast .act { color: var(--accent); font-weight: 600; padding: 0 12px; height: 44px; display: grid; place-items: center; }
+
+/* ---------------- covers ---------------- */
+.cover { position: relative; aspect-ratio: 2 / 3; border-radius: var(--radius-sm); overflow: hidden; background: var(--surface-2); box-shadow: var(--shadow-cover); }
+.cover img { width: 100%; height: 100%; object-fit: cover; }
+.cover::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--text) 8%, transparent); pointer-events: none; }
+.cover .spine { position: absolute; inset: 0 auto 0 0; width: 7px; background: linear-gradient(90deg, rgb(0 0 0 / .18), rgb(255 255 255 / .06) 60%, transparent); }
+.cover .fmt { position: absolute; top: 6px; left: 6px; font-size: 9.5px; font-weight: 600; letter-spacing: .04em; padding: 2px 5px; border-radius: var(--radius-xs); background: color-mix(in oklab, #000 55%, transparent); color: #fff; }
+.cover .bar { position: absolute; inset: auto 0 0 0; height: 3px; background: color-mix(in oklab, #000 35%, transparent); }
+.cover .bar > b { position: absolute; inset: 0 auto 0 0; background: var(--accent); }
+.cover .state { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in oklab, var(--bg) 88%, transparent); color: var(--text); box-shadow: var(--shadow-2); }
+.cover.cloud img { filter: saturate(.85); }
+.cover.missing img { opacity: .35; filter: grayscale(1); }
+.gencover { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: space-between; padding: 14% 12% 12%; color: #e9e2d0; font-family: var(--font-display); }
+.gencover .t { font-size: 15px; line-height: 1.15; font-weight: 500; }
+.gencover .a { font-family: var(--font-ui); font-size: 7.5px; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; opacity: .8; }
+
+/* Highlight "ink": swatches, colour bars and dots. The fill colours are deep on dark themes (text must
+   stay readable on them), so small marks use a brighter mix to stay recognisable. */
+:root { --ink-yellow: var(--hl-yellow); --ink-green: var(--hl-green); --ink-blue: var(--hl-blue); --ink-pink: var(--hl-pink); }
+:root[data-theme-kind='dark'] {
+  --ink-yellow: color-mix(in oklab, var(--hl-yellow) 55%, #f2c45a);
+  --ink-green: color-mix(in oklab, var(--hl-green) 55%, #7fc493);
+  --ink-blue: color-mix(in oklab, var(--hl-blue) 55%, #7fb0e6);
+  --ink-pink: color-mix(in oklab, var(--hl-pink) 55%, #e48ab4);
+}
+:root[data-theme-kind='light'] {
+  --ink-yellow: color-mix(in oklab, var(--hl-yellow) 70%, #d9a514);
+  --ink-green: color-mix(in oklab, var(--hl-green) 70%, #6fa35a);
+  --ink-blue: color-mix(in oklab, var(--hl-blue) 70%, #4f8fcf);
+  --ink-pink: color-mix(in oklab, var(--hl-pink) 70%, #d9708f);
+}
+
+/* ---------------- reader ---------------- */
+.page { position: absolute; inset: 0; background: var(--bg); }
+.reflow { font-family: var(--font-serif); color: var(--text); hyphens: auto; -webkit-hyphens: auto; font-optical-sizing: auto; }
+.reflow p { margin: 0; text-indent: 1.4em; }
+.reflow p.first { text-indent: 0; }
+.reflow h2 { font-family: var(--font-serif); font-weight: 600; letter-spacing: -0.01em; }
+mark { color: inherit; background: none; }
+mark.hl { border-radius: 2px; padding: 1px 0; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+mark.y { background: var(--hl-yellow); }
+mark.g { background: var(--hl-green); }
+mark.b { background: var(--hl-blue); }
+mark.p { background: var(--hl-pink); }
+mark.sel { background: var(--selection); }
+.notedot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); vertical-align: super; margin-left: 2px; }
+.chrome { position: absolute; left: 0; right: 0; z-index: 100; background: var(--chrome-bg-over); }
+.chrome.top { top: 0; border-bottom: 1px solid var(--border-soft); }
+.chrome.bottom { bottom: 0; border-top: 1px solid var(--border-soft); }
+.scrub { position: relative; height: 32px; display: flex; align-items: center; }
+.scrub .track { position: relative; width: 100%; height: 4px; border-radius: 2px; background: var(--track); }
+.scrub .fill { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 2px; }
+.scrub .tick { position: absolute; top: -3px; width: 2px; height: 10px; border-radius: 1px; background: var(--border-strong); }
+.scrub .knob { position: absolute; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 5px color-mix(in oklab, var(--accent) 20%, transparent); }
+.tools { display: flex; justify-content: space-around; }
+.tool { width: 64px; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--muted); font-size: 11px; font-weight: 500; }
+.tool.on { color: var(--accent); }
+.status-line { position: absolute; left: 0; right: 0; display: flex; justify-content: space-between; font-size: var(--text-xs); color: var(--muted); }
+.progressline { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--track); z-index: 110; }
+.progressline > b { position: absolute; inset: 0 auto 0 0; background: var(--accent); }
+
+/* ---------------- tabs ---------------- */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border-soft); padding: 0 calc(var(--gutter) - 8px); }
+.tabs > * { height: 48px; padding: 0 12px; display: flex; align-items: center; gap: 6px; font-size: var(--text-sm); font-weight: 500; color: var(--muted); position: relative; }
+.tabs > .on { color: var(--text); }
+.tabs > .on::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: var(--accent); }
+.tabs .n { font-size: var(--text-xs); color: var(--muted); font-weight: 400; }
+
+/* ---------------- fields ---------------- */
+.field { height: var(--control-lg); border-radius: var(--radius-md); background: var(--surface-2); border: 1px solid var(--border-soft); display: flex; align-items: center; gap: 10px; padding: 0 14px; font-size: var(--text-md); color: var(--text); }
+.field .ph { color: var(--faint); }
+.field.focus { border-color: var(--border-strong); box-shadow: inset 0 -2px 0 var(--accent); }
+.label { font-size: var(--text-sm); font-weight: 500; margin-bottom: 8px; color: var(--text); }
+.hint { font-size: var(--text-xs); color: var(--muted); margin-top: 6px; }

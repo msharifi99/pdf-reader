@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" data-form="phone">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Phone · Settings</title>
+<link rel="stylesheet" href="mock.css">
+<script src="/__icons.js"></script><script src="mock.js" defer></script>
+<style>
+  .scroll { position: absolute; inset: 0; padding-top: 32px; }
+  .appbar { padding: 0 4px; }
+  h1 { font-size: var(--text-2xl); padding: 4px var(--gutter) 16px; }
+  .search { padding: 0 var(--gutter) 16px; }
+  .card { margin: 0 var(--gutter) 8px; padding: 14px 16px; border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--border-soft); display: flex; align-items: center; gap: 14px; }
+  .card .badge { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in oklab, var(--success) 18%, transparent); color: var(--success); flex: none; }
+  .card b { display: block; font-size: var(--text-md); font-weight: 500; }
+  .card span { font-size: var(--text-sm); color: var(--muted); }
+  .listrow { min-height: var(--row-2); }
+  .listrow > .ic { width: 22px; }
+  .listrow b { display: block; font-weight: 400; }
+  .listrow .chev { margin-left: auto; color: var(--faint); }
+  .group { margin-top: 8px; }
+</style>
+</head>
+<body>
+<div data-statusbar></div>
+<div class="scroll">
+  <div class="appbar"><button class="iconbtn text" aria-label="Back"><i data-i="back"></i></button></div>
+  <h1>Settings</h1>
+  <div class="search"><div class="field"><i data-i="search" data-s="20" class="muted"></i><span class="ph">Search settings</span></div></div>
+  <div class="card">
+    <span class="badge"><i data-i="cloud-check" data-s="22"></i></span>
+    <div class="grow"><b>Synced with Quire Server</b><span>Pixel 8 · 2 min ago</span></div>
+    <i data-i="chevron-right" data-s="20" class="faint"></i>
+  </div>
+  <div class="group">
+    <div class="listrow"><i data-i="theme" data-s="22"></i><div class="grow"><b>Appearance</b><div class="sub">Dark · follows the system</div></div><i data-i="chevron-right" data-s="20" class="chev"></i></div>
+    <div class="listrow"><i data-i="book-open" data-s="22"></i><div class="grow"><b>Reading</b><div class="sub">Page turns, tap zones, volume keys</div></div><i data-i="chevron-right" data-s="20" class="chev"></i></div>
+    <div class="listrow"><i data-i="text-size" data-s="22"></i><div class="grow"><b>Text</b><div class="sub">Literata 18 · profile Night novel</div></div><i data-i="chevron-right" data-s="20" class="chev"></i></div>
+    <div class="listrow"><i data-i="speaker" data-s="22"></i><div class="grow"><b>Read aloud &amp; lookup</b><div class="sub">English (UK) voice · 1.1×</div></div><i data-i="chevron-right" data-s="20" class="chev"></i></div>
+    <div class="listrow"><i data-i="folder" data-s="22"></i><div class="grow"><b>Library &amp; storage</b><div class="sub">2 folders · 1.2 GB of downloads</div></div><i data-i="chevron-right" data-s="20" class="chev"></i></div>
+    <div class="listrow"><i data-i="export" data-s="22"></i><div class="grow"><b>Data &amp; backup</b><div class="sub">Export highlights, back up, restore</div></div><i data-i="chevron-right" data-s="20" class="chev"></i></div>
+    <div class="listrow"><i data-i="info" data-s="22"></i><div class="grow"><b>About</b><div class="sub">Quire 1.0 for Android</div></div><i data-i="chevron-right" data-s="20" class="chev"></i></div>
+  </div>
+</div>
+<div data-navbar></div>
+</body>
+</html>

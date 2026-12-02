@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" data-form="tablet">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Tablet · Reader with Notes panel</title>
+<link rel="stylesheet" href="mock.css">
+<script src="/__icons.js"></script><script src="mock.js" defer></script>
+<style>
+  .area { position: absolute; inset: 0 var(--panel-w) 0 0; }
+  .copy { position: absolute; top: 112px; left: 50%; transform: translateX(-50%); width: min(620px, calc(100% - 96px)); font-size: 19px; line-height: 1.6; }
+  .chrome.top { padding-top: 32px; right: var(--panel-w); }
+  .bar { height: 56px; display: flex; align-items: center; gap: 2px; padding: 0 8px; }
+  .back { display: flex; align-items: center; gap: 6px; height: 48px; padding: 0 12px 0 8px; font-weight: 500; font-size: var(--text-sm); }
+  .ttl { flex: 1; min-width: 0; font-size: var(--text-sm); } .ttl b { font-weight: 600; } .ttl span { color: var(--muted); }
+  .status-line { bottom: 14px; padding: 0 48px; right: var(--panel-w); }
+  .progressline { right: var(--panel-w); }
+  .panel { position: absolute; top: 0; right: 0; bottom: 0; width: var(--panel-w); background: var(--surface); border-left: 1px solid var(--border); padding-top: 32px; display: flex; flex-direction: column; }
+  .ph { height: 56px; display: flex; align-items: center; padding: 0 4px 0 20px; }
+  .ph h2 { font-size: var(--text-lg); flex: 1; }
+  .chips { padding: 4px 20px 12px; }
+  .hlc { margin: 0 12px 8px; padding: 12px 14px 12px 16px; border-radius: var(--radius-md); position: relative; }
+  .hlc.cur { background: var(--selected); }
+  .hlc::before { content: ''; position: absolute; left: 4px; top: 14px; bottom: 14px; width: 3px; border-radius: 2px; background: var(--c); }
+  .hlc q { display: block; font-family: var(--font-serif); font-size: 15px; line-height: 1.5; quotes: none; }
+  .hlc .note { font-size: var(--text-sm); margin-top: 6px; line-height: 1.45; display: flex; gap: 8px; }
+  .hlc .note .ic { color: var(--muted); margin-top: 2px; }
+  .hlc .m { font-size: var(--text-xs); color: var(--muted); margin-top: 6px; display: flex; gap: 6px; align-items: center; }
+  .bm { display: flex; align-items: center; gap: 12px; margin: 0 12px 8px; padding: 10px 14px; font-size: var(--text-sm); }
+  .bm .ic { color: var(--accent); }
+  .group { font-size: var(--text-2xs); padding: 12px 24px 8px; }
+</style>
+</head>
+<body>
+<div class="area">
+  <div class="page reflow"><div class="copy">
+    <p class="first">For some time past, though at intervals only, <mark class="hl y">the unaccompanied, secluded White Whale had haunted those uncivilized seas</mark> mostly frequented by the Sperm Whale fishermen. But not all of them knew of his existence; only a few of them, comparatively, had knowingly seen him; while the number who as yet had actually and knowingly given battle to him, was small indeed.</p>
+    <p>For, owing to the large number of whale-cruisers; the disorderly way they were sprinkled over the entire watery circumference, many of them adventurously pushing their quest along solitary latitudes, so as seldom or never for a whole twelvemonth or more on a stretch, to encounter a single news-telling sail of any sort; <mark class="hl b">the inordinate length of each separate voyage; the irregularity of the times of sailing from home</mark><span class="notedot"></span>; all these, with other circumstances, direct and indirect, long obstructed the spread through the whole world-wide whaling-fleet of the special individualizing tidings concerning Moby Dick.</p>
+    <p>It was hardly to be doubted, that several vessels reported to have encountered, at such or such a time, or on such or such a meridian, a Sperm Whale of uncommon magnitude and malignity, which whale, after doing great mischief to his assailants, had completely escaped them.</p>
+  </div></div>
+</div>
+<div data-statusbar style="right:var(--panel-w)"></div>
+<div class="chrome top">
+  <div class="bar">
+    <button class="back"><i data-i="back"></i>Library</button>
+    <div class="ttl ellip"><b>Moby-Dick; or, The Whale</b> <span>· 41 Moby Dick</span></div>
+    <button class="iconbtn"><i data-i="toc"></i></button>
+    <button class="iconbtn"><i data-i="search"></i></button>
+    <button class="iconbtn"><i data-i="text-size"></i></button>
+    <button class="iconbtn"><i data-i="theme"></i></button>
+    <button class="iconbtn"><i data-i="speaker"></i></button>
+    <button class="iconbtn on" aria-pressed="true"><i data-i="annotations"></i></button>
+    <button class="iconbtn"><i data-i="more-vertical"></i></button>
+  </div>
+</div>
+<div class="status-line tabular"><span>9 min left in chapter · 6 h 12 min left in book</span><span>Page 207 of 512 · 42%</span></div>
+<div class="progressline"><b style="width:42%"></b></div>
+
+<aside class="panel">
+  <div class="ph"><h2>Notes</h2><button class="iconbtn" aria-label="Export"><i data-i="export" data-s="20"></i></button><button class="iconbtn" aria-label="Close"><i data-i="close" data-s="20"></i></button></div>
+  <div class="chips"><span class="chip on">All <span class="n">15</span></span><span class="chip">Highlights</span><span class="chip">Notes</span><span class="chip"><i data-i="bookmark" data-s="16"></i></span></div>
+  <div class="group caps">41 · Moby Dick</div>
+  <div class="hlc" style="--c:var(--ink-yellow)"><q>the unaccompanied, secluded White Whale had haunted those uncivilized seas</q><div class="m tabular">p. 206 · 9:05 pm</div></div>
+  <div class="hlc cur" style="--c:var(--ink-blue)"><q>the inordinate length of each separate voyage; the irregularity of the times of sailing from home</q>
+    <div class="note"><i data-i="note" data-s="16"></i><span>Why the legend spread so slowly: whalers were out of contact for years.</span></div><div class="m tabular">p. 207 · 9:12 pm</div></div>
+  <div class="bm"><i data-i="bookmark-filled" data-s="18"></i><span class="grow">“The ship’s company”</span><span class="muted tabular">p. 211</span></div>
+  <div class="group caps">42 · The Whiteness of the Whale</div>
+  <div class="hlc" style="--c:var(--ink-green)"><q>It was the whiteness of the whale that above all things appalled me.</q><div class="m tabular">p. 216 · yesterday</div></div>
+  <div class="hlc" style="--c:var(--ink-pink)"><q>Is it that by its indefiniteness it shadows forth the heartless voids and immensities of the universe</q><div class="m tabular">p. 224 · yesterday</div></div>
+</aside>
+<div data-navbar></div>
+</body>
+</html>

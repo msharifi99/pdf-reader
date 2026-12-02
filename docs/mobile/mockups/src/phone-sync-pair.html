@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en" data-form="phone">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Phone · Sync pairing</title>
+<link rel="stylesheet" href="mock.css">
+<script src="/__icons.js"></script><script src="mock.js" defer></script>
+<style>
+  .scroll { position: absolute; inset: 0; padding-top: 32px; }
+  .appbar .title { flex: 1; }
+  .intro { padding: 8px var(--gutter) 24px; }
+  .intro .art { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); margin-bottom: 16px; }
+  .intro h2 { font-family: var(--font-display); font-size: 24px; line-height: 1.2; }
+  .intro p { color: var(--muted); font-size: var(--text-md); line-height: 1.5; margin-top: 8px; }
+  .f { padding: 0 var(--gutter) 20px; }
+  .code { display: flex; align-items: center; gap: 6px; }
+  .code span { width: 38px; height: 52px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border-soft); display: grid; place-items: center; font-family: var(--font-mono); font-size: 22px; font-weight: 500; }
+  .code span.cur { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .code span.cur::after { content: ''; width: 2px; height: 24px; background: var(--accent); }
+  .code i { width: 10px; height: 2px; background: var(--border-strong); margin: 0 2px; font-style: normal; }
+  .cta { padding: 4px var(--gutter) 0; }
+  .alt { display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; margin-top: 8px; color: var(--muted); font-size: var(--text-sm); }
+  .alt .ic { color: var(--muted); }
+</style>
+</head>
+<body>
+<div data-statusbar></div>
+<div class="scroll">
+  <div class="appbar"><button class="iconbtn text" aria-label="Back"><i data-i="back"></i></button><span class="title">Sync</span></div>
+  <div class="intro">
+    <div class="art"><i data-i="devices" data-s="28"></i></div>
+    <h2>One library on every device</h2>
+    <p>Pair this phone with your Quire Server to see every book, and to keep your place, highlights and notes in step with your other devices. Reading never needs the network.</p>
+  </div>
+  <div class="f"><div class="label">Server</div><div class="field"><i data-i="globe" data-s="20" class="muted"></i>quire.homelab.rebbin.dev</div></div>
+  <div class="f"><div class="label">Pairing code</div>
+    <div class="code"><span>K</span><span>7</span><span>Q</span><span>M</span><i></i><span>2</span><span>X</span><span class="cur"></span><span></span></div>
+    <div class="hint">In the server’s web page, open Devices › Pair a device. Codes last 10 minutes.</div></div>
+  <div class="f"><div class="label">Name this phone</div><div class="field">Pixel 8</div></div>
+  <div class="cta"><button class="btn lg primary full">Pair this phone</button>
+    <div class="alt"><i data-i="qr" data-s="20"></i>Or scan the QR code on that page with your camera</div></div>
+</div>
+<div data-navbar></div>
+</body>
+</html>

@@ -1,0 +1,82 @@
+/* Quire mobile token deltas (phone + tablet). Loaded AFTER src/lib/design/tokens.css.
+   This file is the reference for M2: copy it to src/lib/mobile/tokens.mobile.css and load it only when
+   <html data-form="phone|tablet"> is set by the platform layer. Colour roles are NOT redefined: themes.ts
+   stays the single source of colour. See docs/mobile/DESIGN.md §2. */
+
+:root[data-form] {
+  /* ---------- type: one step up from desktop (touch reading distance, Android body = 14–16) ---------- */
+  --text-2xs: 11px;  /* section labels (caps), badges */
+  --text-xs: 12px;   /* captions, meta, scrubber labels */
+  --text-sm: 14px;   /* secondary UI, buttons, chips, settings descriptions */
+  --text-md: 16px;   /* list primary, inputs (16 stops IME zoom), settings labels */
+  --text-lg: 18px;   /* sheet and dialog titles */
+  --text-xl: 22px;   /* screen titles (collapsed app bar uses --text-lg) */
+  --text-2xl: 28px;  /* large title / greeting (display) */
+  --text-3xl: 34px;  /* empty states (display) */
+  /* UI text follows the Android font scale, clamped (platform layer sets --font-scale 1..1.3) */
+  --font-scale: 1;
+
+  /* ---------- touch ---------- */
+  --touch: 48px;          /* minimum hit area, every interactive element */
+  --touch-gap: 8px;       /* minimum dead space between adjacent hit areas */
+  --control-sm: 32px;     /* chips (hit area padded to 48) */
+  --control-md: 40px;     /* buttons, segmented, inputs (visible height) */
+  --control-lg: 48px;     /* primary buttons in sheets/forms, search field */
+  --row-1: 56px;          /* one-line list row */
+  --row-2: 72px;          /* two-line list row / settings row with description */
+  --row-3: 88px;          /* three-line (results with snippet) */
+  --icon-sm: 20px;        /* in rows, chips, menus */
+  --icon-md: 24px;        /* in bars (the 20-grid icons scale 1.2×; stroke reads ≈1.8px) */
+
+  /* ---------- structure ---------- */
+  --appbar-h: 56px;
+  --appbar-large-h: 104px;   /* large title (greeting) before it collapses */
+  --bottomnav-h: 64px;       /* phone */
+  --rail-w: 80px;            /* tablet */
+  --reader-bar-h: 56px;      /* reader top bar */
+  --reader-tools-h: 64px;    /* reader bottom tool row */
+  --sheet-handle-w: 32px;
+  --sheet-handle-h: 4px;
+  --sheet-max-w: 640px;      /* tablet: sheets never stretch wider; wider = side panel */
+  --panel-w: 360px;          /* tablet side panels (contents, annotations, book details) */
+  --gutter: 16px;            /* phone page gutter */
+
+  /* ---------- radii: softer than desktop, same proportions ---------- */
+  --radius-xs: 4px;    /* badges, kbd */
+  --radius-sm: 8px;    /* list row press shape, small tiles, covers on phone grid */
+  --radius-md: 12px;   /* buttons, inputs, menus, cards, toasts */
+  --radius-lg: 16px;   /* dialogs, popovers, selection menu */
+  --radius-xl: 24px;   /* sheet top corners */
+
+  /* ---------- motion: travel is longer on touch, so sheets get more time; still calm ---------- */
+  --dur-press: 80ms;         /* pressed overlay in; no ripple spread */
+  --dur-sheet: 280ms;        /* half/full sheet open (fling: velocity-based, clamped 120–300) */
+  --dur-sheet-exit: 200ms;
+  --dur-screen: 240ms;       /* screen push/pop (library ↔ settings) */
+  --dur-page: 200ms;         /* tap page turn; swipe settles in 120–220 by velocity */
+  --ease-sheet: cubic-bezier(0.2, 0.9, 0.1, 1);    /* "spring" without overshoot */
+  --ease-sheet-exit: cubic-bezier(0.4, 0, 1, 1);
+  --chrome-hide-delay: 0ms;  /* touch: chrome never hides on a timer (see DESIGN.md §5.4) */
+
+  /* ---------- safe areas (set by the platform layer from WindowInsets; env() is unreliable in WebView) ---------- */
+  --inset-top: 0px;
+  --inset-bottom: 0px;
+  --inset-left: 0px;
+  --inset-right: 0px;
+  --ime-bottom: 0px;         /* soft keyboard height while visible */
+}
+
+:root[data-form='tablet'] {
+  --text-2xl: 32px;
+  --gutter: 24px;            /* portrait */
+}
+:root[data-form='tablet'][data-orientation='landscape'] {
+  --gutter: 32px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-form] { --dur-press: 0ms; --dur-sheet: 0ms; --dur-sheet-exit: 0ms; --dur-screen: 0ms; --dur-page: 0ms; }
+}
+:root[data-form][data-reduce-motion='on'] {
+  --dur-press: 0ms; --dur-sheet: 0ms; --dur-sheet-exit: 0ms; --dur-screen: 0ms; --dur-page: 0ms;
+}
