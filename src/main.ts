@@ -9,6 +9,7 @@ import { bindKeymapToSettings } from './lib/stores/keymapSync';
 import { installFlushOnClose } from './lib/core/flush';
 import { settings } from './lib/stores/settings.svelte';
 import { installKeyCaptureHook } from './lib/shell/keyCapture';
+import { detectForm } from './lib/platform/form';
 
 applyBootTheme();
 await initCore();
@@ -24,7 +25,8 @@ if (new URLSearchParams(location.search).has('gallery')) {
   installFlushOnClose();
   installKeyCaptureHook(); // before the dispatcher: the shortcuts editor must see keys first
   installKeyboard();
-  const { default: App } = await import('./App.svelte');
+  // Android (or ?form= with the fake core): the mobile shell; its chunk carries the mobile CSS, so desktop never loads it
+  const { default: App } = detectForm() ? await import('./lib/mobile/MobileApp.svelte') : await import('./App.svelte');
   mount(App, { target });
   // Android: one webview, so the library indexer runs in it, lazily and only when idle.
   if (/Android/i.test(navigator.userAgent) && '__TAURI_INTERNALS__' in window) void import('./lib/indexing/android').then((m) => m.startAndroidIndexer());

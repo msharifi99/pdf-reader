@@ -128,6 +128,16 @@ export const icons = {
   'check-circle': `${circle7}<path d="m7 10.25 2 2 4-4.5"/>`,
   lock: '<rect x="4.25" y="8.75" width="11.5" height="8.25" rx="1.75"/><path d="M6.75 8.75V6.5a3.25 3.25 0 0 1 6.5 0v2.25"/>',
   keyboard: '<rect x="2.25" y="5" width="15.5" height="10" rx="2"/><path d="M5.5 8.25h.01M8.5 8.25h.01M11.5 8.25h.01M14.5 8.25h.01M6.5 11.75h7"/>',
+  // mobile (docs/mobile/DESIGN.md §2.8)
+  share: '<path d="M10 12.25V3M6.75 6.25 10 3l3.25 3.25"/><path d="M6.5 9H5.25A1.5 1.5 0 0 0 3.75 10.5v5.25a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V10.5A1.5 1.5 0 0 0 14.75 9H13.5"/>',
+  'cloud-check': '<path d="M6 15.5a3.75 3.75 0 0 1-.6-7.45 4.75 4.75 0 0 1 9.2 1.2A3.15 3.15 0 0 1 14.25 15.5z"/><path d="m7.6 11.9 1.7 1.6 3.1-3.3"/>',
+  brightness: '<circle cx="10" cy="10" r="3.25"/><path d="M10 2.75v1.5M10 15.75v1.5M2.75 10h1.5M15.75 10h1.5M4.9 4.9l1.05 1.05M14.05 14.05l1.05 1.05M4.9 15.1l1.05-1.05M14.05 5.95l1.05-1.05"/>',
+  gesture: '<path d="M7.25 10.5V4.25a1.25 1.25 0 0 1 2.5 0V9.5"/><path d="M9.75 9V7.75a1.25 1.25 0 0 1 2.5 0V9.5M12.25 8.75a1.25 1.25 0 0 1 2.5 0v3.5a5 5 0 0 1-5 5h-.5a4.6 4.6 0 0 1-3.8-2L3.6 12.6a1.2 1.2 0 0 1 1.9-1.45l1.75 1.85"/>',
+  storage: '<rect x="3" y="3.75" width="14" height="5" rx="1.25"/><rect x="3" y="11.25" width="14" height="5" rx="1.25"/><path d="M6 6.25h.01M6 13.75h.01"/>',
+  qr: '<rect x="3" y="3" width="5.25" height="5.25" rx="1"/><rect x="11.75" y="3" width="5.25" height="5.25" rx="1"/><rect x="3" y="11.75" width="5.25" height="5.25" rx="1"/><path d="M11.75 11.75h2.5v2.5M17 11.75v.01M11.75 17h.01M14.25 17H17v-2.5"/>',
+  'rotate-lock': '<rect x="6.25" y="2.75" width="7.5" height="14.5" rx="1.5"/><path d="M9 14.75h2"/><path d="M2.75 8.5a7.4 7.4 0 0 1 2-4M17.25 11.5a7.4 7.4 0 0 1-2 4"/>',
+  devices: '<rect x="2.75" y="4.25" width="10.5" height="7.5" rx="1.25"/><path d="M5.5 15.25h5"/><rect x="14.25" y="6.75" width="3.5" height="8.5" rx="1"/>',
+  phone: '<rect x="5.75" y="2.5" width="8.5" height="15" rx="1.75"/><path d="M9 14.75h2"/>',
 } as const satisfies Record<string, string>;
 
 export type IconName = keyof typeof icons;

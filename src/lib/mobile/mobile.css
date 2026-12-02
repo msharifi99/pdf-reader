@@ -1,0 +1,51 @@
+/* Mobile-only global CSS, loaded with the mobile shell chunk (never on the desktop). Everything is scoped to
+   <html data-form>, set by src/lib/platform. tokens.mobile.css is docs/mobile/mockups/src/tokens.mobile.css, unchanged. */
+@import './tokens.mobile.css';
+
+/* DESIGN.md calls the safe areas --inset-*; the native side writes --safe-* (QuirePlugin.kt). Off Android: env(). */
+:root[data-form] {
+  --inset-top: var(--safe-top, env(safe-area-inset-top, 0px));
+  --inset-right: var(--safe-right, env(safe-area-inset-right, 0px));
+  --inset-bottom: var(--safe-bottom, env(safe-area-inset-bottom, 0px));
+  --inset-left: var(--safe-left, env(safe-area-inset-left, 0px));
+  /* §2.11 highlight ink: brighter marks (swatches, bars, dots), never fills */
+  --ink-yellow: var(--hl-yellow);
+  --ink-green: var(--hl-green);
+  --ink-blue: var(--hl-blue);
+  --ink-pink: var(--hl-pink);
+}
+:root[data-form][data-theme-kind='dark'] {
+  --ink-yellow: color-mix(in oklab, var(--hl-yellow) 55%, #f2c45a);
+  --ink-green: color-mix(in oklab, var(--hl-green) 55%, #7fc493);
+  --ink-blue: color-mix(in oklab, var(--hl-blue) 55%, #7fb0e6);
+  --ink-pink: color-mix(in oklab, var(--hl-pink) 55%, #e48ab4);
+}
+:root[data-form][data-theme-kind='light'] {
+  --ink-yellow: color-mix(in oklab, var(--hl-yellow) 70%, #d9a514);
+  --ink-green: color-mix(in oklab, var(--hl-green) 70%, #6fa35a);
+  --ink-blue: color-mix(in oklab, var(--hl-blue) 70%, #4f8fcf);
+  --ink-pink: color-mix(in oklab, var(--hl-pink) 70%, #d9708f);
+}
+/* §2.3: the gutter follows the window class (a tablet in a third of a split screen is compact) */
+:root[data-form='tablet'][data-window='compact'] { --gutter: 16px; }
+:root[data-form='tablet'][data-window='medium'] { --gutter: 24px; }
+:root[data-form='tablet'][data-window='expanded'] { --gutter: 32px; }
+
+:root[data-form] body {
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  font-size: var(--text-sm);
+}
+:root[data-form] button,
+:root[data-form] a { touch-action: manipulation; }
+/* focus rings only once a hardware keyboard is in use (§3.6) */
+:root[data-form]:not([data-keyboard]) :focus-visible { outline: none; }
+
+/* Shared helpers for mobile screens */
+:root[data-form] .m-caps {
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--muted);
+}

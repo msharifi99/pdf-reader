@@ -1,0 +1,121 @@
+# Mobile shell (Android phone + tablet)
+
+The design contract is `docs/mobile/DESIGN.md` (behaviour) with `docs/mobile/mockups/*.png` (visuals). This folder is
+the mobile UI; stores, engines, commands, theme manager, toasts and error handling are the desktop ones, reused.
+
+`main.ts` boots `MobileApp.svelte` instead of `App.svelte` when `detectForm()` says phone or tablet (Android, or
+`?form=phone|tablet` with the browser fake core). The mobile chunk carries `mobile.css` (+ `tokens.mobile.css`, a copy
+of the mockups' file, all scoped to `html[data-form]`), so the desktop never loads any of it.
+
+## Ownership
+
+| Path | Owner | Others may |
+|---|---|---|
+| `src/lib/platform/`, `MobileApp.svelte`, `nav.svelte.ts`, `mobile.css`, `tokens.mobile.css`, `ui/` | M2 | add small props / an icon; say so in the report |
+| `library/`, `search/` | M3 | |
+| `reader/` | M4 | |
+| `settings/`, `highlights/`, `sync/` | M5 | |
+
+Each route folder has one entry component the shell mounts; replace its body freely, keep its file name and props:
+
+| Entry | Mounted as | Props |
+|---|---|---|
+| `library/LibraryScreen.svelte` | Library tab (eager) | — |
+| `search/SearchScreen.svelte` | Search tab (lazy) | — |
+| `highlights/HighlightsScreen.svelte` | Highlights tab (lazy) | — |
+| `settings/SettingsScreen.svelte` | phone: pushed screen (`openSettings`); rail: Settings tab | — (read `nav.settingsSection`) |
+| `sync/SyncScreen.svelte` | phone: pushed screen (`openSync`); tablet: inside Settings | `embedded?` |
+| `reader/MobileReader.svelte` | full-screen layer while `app.view === 'reader'` | `bookId` |
+
+Phone vs tablet: branch on `wide()` (rail layout) / `platform.window` inside the entry, or split into
+`PhoneX.svelte` / `TabletX.svelte` in your own folder. Never on `navigator.userAgent`. A tablet in a third of a split
+screen is `compact` and gets the phone layouts.
+
+The placeholders are deliberately thin: the library lists books (tap opens), the reader hosts the desktop
+`ReaderView` with a Back button, settings lists sections. `/?form=phone&primitives` (fake core) opens
+`ui/Gallery.svelte`, a live reference of every primitive below.
+
+## Platform (`src/lib/platform`)
+
+```ts
+import { platform, wide, back, keepScreenOn, volumeKeys, onVolumeKey, haptic } from '$lib/platform';
+platform.form        // 'desktop' | 'phone' | 'tablet' (fixed)
+platform.window      // 'compact' | 'medium' | 'expanded' (live; phone always compact)
+platform.orientation // 'portrait' | 'landscape' (live)
+platform.android     // true inside the APK
+platform.keyboard    // a hardware keyboard was used (focus rings return; <html data-keyboard>)
+platform.insets      // { top, right, bottom, left, ime } px — in CSS use the vars below
+wide()               // tablet and not compact: rail, side panels, master-detail
+keepScreenOn(true)   // FLAG_KEEP_SCREEN_ON (reader, read-aloud)
+volumeKeys(true); const off = onVolumeKey((dir) => ...)   // 'up' | 'down', reader only
+haptic('longPress' | 'confirm' | 'tick' | 'textHandle' | 'reject')   // §2.10; tick is rate-limited to 1/80 ms
+```
+
+`<html>` attributes: `data-form`, `data-window`, `data-orientation`, `data-keyboard`. CSS vars: `--inset-top/right/
+bottom/left` (aliases of the native `--safe-*`, `env()` off Android), `--ime-bottom`, every token in
+`tokens.mobile.css`, `--ink-yellow/green/blue/pink` (§2.11, marks only). Inside a tab, `--content-bottom` is the space
+the bottom navigation takes: pad your scroll content's bottom by it. `--snackbar-reader-lift` (default 40px): the
+reader may set it on `<html>` to lift snackbars above its tool row.
+
+Haptics use `navigator.vibrate` today (shortcut, see the comment in `platform.svelte.ts`); call sites stay the same when
+a native `performHapticFeedback` command replaces it. `--font-scale` stays 1 (no native font-scale API yet).
+
+## Back (§3.5)
+
+Android back, Esc on a keyboard and every in-app Back button go through `back.handle()`, which closes one layer:
+first ui popovers/menus/dialogs and shell overlays, then the most recently pushed layer, then the root handler
+(another tab → Library), and finally Android goes home (`core.androidExitToHome()`; Esc never leaves).
+
+```ts
+const remove = back.push('selection', () => clearSelection()); // when the layer opens
+remove();                                                     // when it closed on its own (idempotent)
+back.handle();          // what an AppBar Back button does
+back.layers / back.depth / back.exits   // reactive, for tests (__QUIRE_MOBILE__.back)
+```
+
+`BottomSheet`, `SidePanel`, `ActionSheet`, pushed screens and the reader register themselves. Push your own layers
+for text selection, find bar, selection mode, a search field with text. The native side only sends "back pressed",
+so predictive-back progress animations are not wired (no progress events yet).
+
+## Navigation (`nav.svelte.ts`)
+
+```ts
+nav.tab                                  // 'library' | 'highlights' | 'search' | 'settings' (rail only)
+setTab('search'); onReselect('search', () => focusField())   // re-tap: scroll to top / focus
+pushScreen('edit-book', () => import('./EditBook.svelte'), { bookId })   // full-screen, shared-axis, Back pops
+popScreen()                              // prefer back.handle()
+openSettings('sync'); openSync()
+nav.hideBar = true                       // phone selection mode: keep the bottom navigation away
+```
+
+Commands: the shell replaces `app.back` (= `back.handle()`), `app.settings` (= `openSettings`), and disables the
+palette, cheat sheet and fullscreen commands. Hardware keyboards hit the same keymap and contexts as the desktop.
+
+## Primitives (`ui/`, import from `'../ui'`)
+
+| Component | Props |
+|---|---|
+| `BottomSheet` | `open` (bindable), `title?`, `label?`, `detents?: ('auto'\|'half'\|'full')[]` (default `['auto']`), `detent` (bindable), `scrim?: 'normal'\|'light'\|'none'`, snippets `header?` `actions?` `footer?` `children`, `onclose?`, `testid?`; method `close()`. Drag/fling between detents, the body scrolls only at the top detent and hands a downward drag at its top back to the sheet, Back/scrim/fling close, focus trap, `dialog` key context, rides `--ime-bottom`. Put `data-no-sheet-drag` on children that drag themselves (sliders are already excluded). |
+| `SidePanel` | `open` (bindable), `side?: 'left'\|'right'`, `title`, `docked?` (default: expanded window), snippets `actions?` `children`, `onclose?`, `testid?`. Docked = in flow (place it in a flex row next to the content); otherwise floating with scrim. |
+| `AppBar` | `title`, `subtitle?`, `onback?`, `large?`, snippets `largeTitle?` `actions?`, `scroller?`, `testid?`. Place first inside the scrolling element (sticky). |
+| `Screen` | `title`, `subtitle?`, `large?`, `onback?`, snippets `actions?` `largeTitle?` `children`, `testid?`. A scrolling screen with an AppBar (settings sections, Sync, pushed screens). |
+| `BottomNav` / `NavRail` | used by the shell. |
+| `ListRow` | `label`, `description?`, `icon?`, `value?`, `chevron?`, `danger?`, `selected?`, `disabled?`, `onclick?`, snippets `leading?` `trailing?`, `testid?`. 56 / 72 rows, press shape inset 8. |
+| `ActionSheet` | `open` (bindable), `title?`, `items: MenuItem[]` (the desktop `ui/menu.ts` type), `onclose?`, `testid?`. |
+| `IconButton` | `icon`, `label`, `size?: 'bar'\|'row'` (24 / 20 icon), `pressed?`, `dot?`, `strong?`, + button attrs. 48 hit, 40 pressed circle. |
+| `Chip` / `ChipRow` | Chip: `label`, `count?`, `icon?`, `selected?`, `removable?`, `dot?` (CSS colour), `onclick?`. ChipRow: horizontal scroll with trailing fade. |
+| `Stepper` | `value` (bindable), `min?`, `max?`, `step?`, `label`, `format?`, `onchange?`. Hold to repeat (120 ms). |
+| `PullToRefresh` | `enabled?`, `onrefresh: () => Promise`, `el` (bindable scroller), `children`. It is the scroll container. |
+| `drag` / `longpress` (actions), `VelocityTracker` | `use:drag={{ axis, slop, start, move, end, ignore, disabled }}` (pointer events, px/ms velocities; `touch-action` decides what the browser keeps). `use:longpress={{ onlongpress, ms?, haptic? }}` (also right-click). |
+
+Reused from `src/lib/ui` as they are (they pick up the mobile tokens): `Switch`, `Slider`, `SegmentedControl`, `Tabs`,
+`TextField`, `SearchField`, `ProgressBar`, `ProgressRing`, `Skeleton`, `EmptyState`, `ColorPicker`, `Popover` and
+`Menu` (anchored, light-dismiss: Back closes them), `Dialog`, `toast()` (rendered as snackbars: above the bottom
+navigation on phones, centred in the content on tablets).
+
+## Tests
+
+Playwright projects `phone` (412×915, touch, mobile), `tablet-landscape` (1280×800) and `tablet-portrait` (800×1280)
+run `tests/e2e/mobile/**` with `?form=`; the desktop `chromium` project ignores that folder. Helpers in
+`tests/e2e/mobile/helpers.ts` (`boot`, `pressBack`, `backState`; `form` fixture). Screenshots on demand:
+`SHOTS=1 SHOTS_DIR=… npx playwright test mobile/shots`.
