@@ -22,11 +22,11 @@ import { fuzzyFind, makeQuote, quadsFor, rangeForQuads } from './textindex';
 
 const PAD = 16; // space around the page column when fitting
 /** What the bitmap cache keeps once the reader has been still for a while. */
-const IDLE_KEEP = 24 * 1024 * 1024;
+const IDLE_KEEP = (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 8 : 24) * 1024 * 1024;
 // phones: a 5x pinch on a 3x-density screen would otherwise ask for a 128 MB canvas per page
 const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const MAX_CANVAS_PIXELS = COARSE ? 10e6 : 32e6;
-const BITMAP_BUDGET = COARSE ? cacheBudget(160, 20, 48) : cacheBudget(300, 24);
+const BITMAP_BUDGET = COARSE ? cacheBudget(96, 12, 32) : cacheBudget(300, 24);
 const MAX_ACTIVE_RENDERS = 2;
 const ZOOM_SETTLE_MS = 140;
 
@@ -425,10 +425,16 @@ export class PdfEngine implements Engine {
     const pages = this.rows[rowIdx] ?? [0];
     let w = (pages.length - 1) * PAGE_GAP;
     let h = 0;
-    for (const p of pages) {
-      const s = this.dispSize(p);
-      w += s.w;
-      h = Math.max(h, s.h);
+    // a spread fits its largest sibling too: one zoom serves every row, so mixed page sizes must not overflow
+    const rows = pages.length > 1 ? this.rows.filter((r) => r.length > 1) : [pages];
+    for (const row of rows) {
+      let rw = (row.length - 1) * PAGE_GAP;
+      for (const p of row) {
+        const s = this.dispSize(p);
+        rw += s.w;
+        h = Math.max(h, s.h);
+      }
+      w = Math.max(w, rw);
     }
     return clampZoom(fitZoom(fit, { w: root.clientWidth, h: root.clientHeight }, { w, h }, PAD, this.pres.zoom));
   }

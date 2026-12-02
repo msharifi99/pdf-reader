@@ -91,6 +91,7 @@ export function bindInteraction(root: HTMLElement, view: () => PageView | null, 
     const fit = v.fitScale();
     const z0 = v.currentScale();
     const goal = v.zoomed() ? fit : Math.min(fit * o.doubleTapScale, fit * o.maxZoom);
+    pinchLast = null; // a stale value from the last pinch would be flushed over the tween's scale in endPinch
     v.pinchStart(x, y);
     void tween(1, goal / z0, reducedMotion() ? 0 : 200, (s) => v.pinchMove?.(s, x, y, o.maxZoom)).done.then(endPinch);
   };
