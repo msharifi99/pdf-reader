@@ -938,7 +938,8 @@ export class Paginator extends HTMLElement {
         // at this point I'm basically throwing `requestAnimationFrame` at
         // anything that doesn't work
         requestAnimationFrame(() => {
-            if (globalThis.visualViewport.scale === 1)
+            // QUIRE: the book may have closed since the finger lifted
+            if (globalThis.visualViewport.scale === 1 && this.#view)
                 this.snap(this.#touchState.vx, this.#touchState.vy)
         })
     }
@@ -1036,6 +1037,7 @@ export class Paginator extends HTMLElement {
             this.start - size, this.end - size, this.#getRectMapper())
     }
     #afterScroll(reason) {
+        if (!this.#view) return // QUIRE: a turn animation can end after the book closed or the view was replaced
         // QUIRE: a turn into the empty padding page before/after the text is only a stop on the way to the
         // neighbouring section (whose own relocate follows); reporting it put the position at `<body>`
         const { page, pages } = this
