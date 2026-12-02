@@ -331,6 +331,10 @@ native_cmd!(
     android_orientation, "orientation", mode: OrientationMode; serde_json::json!({ "mode": mode })
 );
 native_cmd!(
+    /// Window brightness 0..1 for the reader; null (or negative) gives it back to the system setting.
+    android_brightness, "brightness", level: Option<f32>; serde_json::json!({ "level": level })
+);
+native_cmd!(
     /// The Android share sheet.
     android_share, "share", request: ShareRequest; serde_json::to_value(&request).unwrap_or_default()
 );

@@ -267,6 +267,16 @@ class QuirePlugin(private val activity: Activity) : Plugin(activity) {
   }
 
   /** mode: system (follow auto-rotate) | lock (keep the current orientation) | portrait | landscape. */
+  @Command fun brightness(invoke: Invoke) {
+    val level = if (invoke.getArgs().isNull("level")) -1f else invoke.getArgs().optDouble("level", -1.0).toFloat()
+    activity.runOnUiThread {
+      activity.window.attributes = activity.window.attributes.also {
+        it.screenBrightness = if (level < 0f) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else level.coerceIn(0.01f, 1f)
+      }
+    }
+    invoke.resolve()
+  }
+
   @Command fun orientation(invoke: Invoke) {
     val mode = invoke.getArgs().getString("mode")
     activity.runOnUiThread {
@@ -661,7 +671,8 @@ class QuirePlugin(private val activity: Activity) : Plugin(activity) {
     if (todo.isEmpty()) return
     pool.execute {
       val paths = JSArray()
-      for (u in todo) copyUri(u, dir)?.let { paths.put(it.absolutePath) }
+      // a URI we may not read (no grant, provider gone) must not take the app down
+      for (u in todo) runCatching { copyUri(u, dir) }.getOrNull()?.let { paths.put(it.absolutePath) }
       if (paths.length() > 0) push(JSObject().put("kind", "open").put("paths", paths))
     }
   }

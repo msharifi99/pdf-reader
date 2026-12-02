@@ -18,6 +18,17 @@
     e.stopPropagation();
     if (drag) tools.setRulerHeight(drag.h + e.clientY - drag.y);
   }
+  // Touch: the left handle moves the whole band (a finger has no hover to follow).
+  let mv: { y: number; top: number } | null = null;
+  function mdown(e: PointerEvent) {
+    e.stopPropagation();
+    mv = { y: e.clientY, top: tools.rulerTop };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  }
+  function mmove(e: PointerEvent) {
+    e.stopPropagation();
+    if (mv) tools.rulerTop = Math.max(0, Math.min(innerHeight - tools.rulerHeight, mv.top + e.clientY - mv.y));
+  }
   function key(e: KeyboardEvent) {
     const d = { ArrowUp: -8, ArrowDown: 8 }[e.key];
     if (!d) return;
@@ -29,6 +40,8 @@
 <div class="ruler" data-testid="reading-ruler" aria-hidden="true" style:top="{tools.rulerTop}px" style:height="{tools.rulerHeight}px">
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="grip" onpointerdown={down} onpointermove={move} onpointerup={() => (drag = null)} onkeydown={key}></div>
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="move" data-testid="ruler-move" onpointerdown={mdown} onpointermove={mmove} onpointerup={() => (mv = null)} onpointercancel={() => (mv = null)}></div>
 </div>
 
 <style>
@@ -61,6 +74,29 @@
     height: 2px;
     border-radius: 2px;
     background: color-mix(in oklab, var(--accent) 55%, transparent);
+  }
+  .grip, .move { touch-action: none; }
+  .move { display: none; }
+  @media (pointer: coarse) {
+    .grip { height: 36px; bottom: -18px; }
+    .grip::after { top: 17px; }
+    .move {
+      display: block;
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      width: 48px;
+      height: 48px;
+      margin-top: -24px;
+      pointer-events: auto;
+    }
+    .move::after {
+      content: '';
+      position: absolute;
+      inset: 14px 8px;
+      border-radius: 10px;
+      background: color-mix(in oklab, var(--accent) 45%, transparent);
+    }
   }
   :global(:root[data-chrome-hidden]) .grip {
     opacity: 0;

@@ -5,7 +5,7 @@ export type SpeechState = 'idle' | 'speaking' | 'paused';
 
 /** What the controller needs from an engine; reflow adds `showSpeech`/`clearSpeech`. */
 export type SpeechEngine = Pick<Engine, 'textStream' | 'setDecorations' | 'goTo' | 'getLocation'> & Partial<Pick<Engine, 'getSelection'>> & {
-  showSpeech?(word: Anchor | null, sentence?: Anchor | null): Promise<void>;
+  showSpeech?(word: Anchor | null, sentence?: Anchor | null, follow?: boolean): Promise<void>;
   clearSpeech?(): void;
 };
 
@@ -52,6 +52,8 @@ export class SpeechController {
   highlight = $state(true);
   /** A calm, user-ready message when speech couldn't run; cleared on the next start. */
   error = $state<string | null>(null);
+  /** Turn the visible page to follow the spoken word (mobile `readAloudTurnPages` off: keep reading in place). */
+  followPages = true;
   readonly available: boolean;
 
   #synth: SpeechSynthesis | null;
@@ -471,7 +473,7 @@ export class SpeechController {
     try {
       const [word, sentence] = await Promise.all([range ? chunk.anchorFor(range[0], range[1]).catch(() => null) : null, sentencePromise]);
       if (seq !== this.#hl || engine !== this.#engine) return;
-      if (engine.showSpeech) await engine.showSpeech(word, sentence);
+      if (engine.showSpeech) await engine.showSpeech(word, sentence, this.followPages);
       else {
         engine.setDecorations('speech', [
           ...(sentence ? [{ id: 'sentence', anchor: sentence, style: { type: 'speech-sentence' as const } }] : []),
@@ -486,7 +488,7 @@ export class SpeechController {
 
   /** Fixed layouts: go to the spoken page when it changes (or the spoken line moves well down a tall page). */
   async #follow(l: Locator): Promise<void> {
-    if (l.kind !== 'fixed' || !this.#engine) return;
+    if (l.kind !== 'fixed' || !this.#engine || !this.followPages) return;
     const y = l.y ?? 0;
     if (l.page === this.#nav.page && Math.abs(y - this.#nav.y) < 0.35) return;
     this.#nav = { page: l.page, y };

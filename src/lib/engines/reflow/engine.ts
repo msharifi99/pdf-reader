@@ -1443,13 +1443,13 @@ export class ReflowEngine implements Engine {
    * turning the page when needed. Get anchors from `TextChunk.anchorFor(start, end)`; pass null to
    * clear. Call on every boundary event.
    */
-  async showSpeech(word: Anchor | null, sentence?: Anchor | null): Promise<void> {
+  async showSpeech(word: Anchor | null, sentence?: Anchor | null, follow = true): Promise<void> {
     const items: Decoration[] = [];
     if (sentence) items.push({ id: 'sentence', anchor: sentence, style: { type: 'speech-sentence' } });
     if (word) items.push({ id: 'word', anchor: word, style: { type: 'speech-word' } });
     this.setDecorations('speech', items);
     const focus = word ?? sentence;
-    if (!focus || !this.renderer) return;
+    if (!focus || !this.renderer || !follow) return;
     const r = (focus.cfiRange && this.resolveCfi(focus.cfiRange)) || null;
     if (!r) return;
     const c = this.contents();

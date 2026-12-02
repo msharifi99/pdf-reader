@@ -34,7 +34,7 @@
   import { back, platform, haptic, keepScreenOn, volumeKeys, onVolumeKey } from '../../platform';
   import { ReaderCtx } from './state.svelte';
   import { tapAction } from './zones';
-  import { hintShown, immersive, lockOrientation, prefs } from './native';
+  import { brightness, hintShown, immersive, lockOrientation, prefs } from './native';
   import PhoneChrome from './PhoneChrome.svelte';
   import TabletChrome from './TabletChrome.svelte';
   import StatusLine from './StatusLine.svelte';
@@ -206,6 +206,14 @@
     const mode = P.keepScreenOn;
     const on = speech.state !== 'idle' || tools.auto === 'running' || mode === 'always' || (mode === '10min' && awake);
     untrack(() => keepScreenOn(on));
+  });
+
+  $effect(() => {
+    const b = P.brightness;
+    untrack(() => brightness(b));
+  });
+  $effect(() => {
+    speech.followPages = P.readAloudTurnPages;
   });
 
   // ---- volume keys (setting; never while read-aloud is on) ----------------------------------------------------------
@@ -458,6 +466,8 @@
       keepScreenOn(false);
       volumeKeys(false);
       immersive(false, false);
+      brightness(null);
+      speech.followPages = true;
       if (r.rotationLocked) lockOrientation(false);
       if (readerApi.session === session) {
         readerApi.session = null;

@@ -302,6 +302,7 @@ export function createFakeRuntime(): CoreRuntime {
     androidImmersive: async (on, keepStatusBar) => rec('immersive', { on, keepStatusBar }),
     androidBackIntercept: async (enabled) => rec('backIntercept', { enabled }),
     androidHaptic: async (kind) => rec('haptic', { kind }),
+    androidBrightness: async (level) => rec('brightness', { level }),
     androidOrientation: async (mode) => rec('orientation', { mode }),
     androidShare: async (request) => rec('share', request),
     // No native speech engine in a browser: the speech controller keeps using the browser's speechSynthesis.

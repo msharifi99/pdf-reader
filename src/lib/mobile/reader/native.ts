@@ -12,6 +12,10 @@ const quiet = (p: Promise<unknown>) => void p.catch((e) => console.debug('[reade
 export function immersive(on: boolean, keepStatusBar: boolean): void {
   if (platform.form !== 'desktop') quiet(core.androidImmersive(on, keepStatusBar));
 }
+/** Window brightness 0..1 while a book is open; null gives it back to the system. */
+export function brightness(level: number | null): void {
+  if (platform.form !== 'desktop') quiet(core.androidBrightness(level));
+}
 /** 'lock' keeps the current orientation, 'system' follows auto-rotate again. §5.4.10 */
 export function lockOrientation(lock: boolean): void {
   if (platform.form !== 'desktop') quiet(core.androidOrientation(lock ? 'lock' : 'system'));

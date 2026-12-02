@@ -301,10 +301,12 @@ export async function applyTheme(
   }
   root.dataset.themeTransition = '';
   try {
-    await document.startViewTransition(async () => {
+    const vt = document.startViewTransition(async () => {
       write();
       await opts.onApply?.(t);
-    }).finished;
+    });
+    vt.ready.catch(() => {}); // an overlapping change skips this transition: ready rejects, the update still ran
+    await vt.finished;
   } finally {
     delete root.dataset.themeTransition;
   }

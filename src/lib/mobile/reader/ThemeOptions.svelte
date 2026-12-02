@@ -1,7 +1,10 @@
 <script lang="ts">
   // Theme tiles, "Follow system", and Page Tint for PDFs and comics (DESIGN.md §5.4.16). Phone: inside the Theme
   // sheet; tablet: inside the Theme popover. Theme changes cross-fade (the theme manager), the page included.
-  import { Switch, SegmentedControl } from '../../ui';
+  import { Switch, SegmentedControl, Slider } from '../../ui';
+  import Icon from '../../ui/Icon.svelte';
+  import { platform } from '../../platform';
+  import { prefs, setPref } from './native';
   import ThemeCard from '../../settings/ThemeCard.svelte';
   import { settings } from '../../stores/settings.svelte';
   import { activeTheme, allThemes, setTheme } from '../../shell/theme.svelte';
@@ -20,6 +23,8 @@
     if (follow) settings.set('followSystem', false); // picking a tile is a choice: stop following (§5.4.16)
     setTheme(id);
   }
+  const bright = $derived(prefs().brightness);
+  let level = $state(prefs().brightness ?? 0.6);
   const tints: { value: PageTint; label: string }[] = [
     { value: 'smart', label: 'Smart' },
     { value: 'invert', label: 'Invert' },
@@ -33,6 +38,13 @@
       <div class="tile"><ThemeCard theme={t} selected={t.id === current.id} onselect={() => pick(t.id)} /></div>
     {/each}
   </div>
+  {#if platform.form !== 'desktop'}
+    <div class="row" data-testid="reader-brightness">
+      <Icon name="brightness" size={20} />
+      <Slider label="Brightness" hideLabel min={0.05} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} bind:value={level} oninput={(v) => setPref('brightness', v)} />
+      <button class="sys" type="button" aria-pressed={bright === null} onclick={() => setPref('brightness', null)}>Auto</button>
+    </div>
+  {/if}
   <div class="row">
     <Switch
       label="Follow system"
@@ -70,4 +82,6 @@
     font-size: var(--text-md);
   }
   .row > :global(*:first-child) { flex: 1; }
+  .sys { min-height: 40px; padding: 0 12px; border-radius: var(--radius-pill, 20px); font-size: var(--text-sm); color: var(--text-muted); }
+  .sys[aria-pressed='true'] { color: var(--accent); }
 </style>

@@ -5,7 +5,13 @@ import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
+import android.graphics.Rect
+import android.view.ActionMode
 import android.view.KeyEvent
+import android.view.Menu
+import android.view.MenuItem
+import android.view.View
+import android.view.ViewParent
 import android.view.WindowManager
 import android.webkit.WebView
 import androidx.activity.BackEventCompat
@@ -62,8 +68,44 @@ class MainActivity : TauriActivity() {
   }
 
   override fun onWebViewCreate(webView: WebView) {
+    web = webView
     WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
     webView.setBackgroundColor(getSharedPreferences("quire_native", MODE_PRIVATE).getInt("bg", defaultBackground(this)))
+  }
+
+  // With interception off (Library root) the system's default back would finish the activity, and tearing the Rust runtime
+  // down aborts the process (FORTIFY: destroyed mutex). Leave for the home screen instead: the app keeps running (sync, read-aloud).
+  @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+  override fun onBackPressed() {
+    if (backCallback.isEnabled) super.onBackPressed() else moveTaskToBack(true)
+  }
+
+  private var web: WebView? = null
+  private var wrapping = false
+
+  /**
+   * Quire draws its own selection menu: the WebView's floating ActionMode is restarted with a callback whose menu is always
+   * empty (no toolbar), which keeps the selection handles and the magnifier.
+   */
+  override fun onWindowStartingActionMode(callback: ActionMode.Callback, type: Int): ActionMode? {
+    val w = web
+    if (wrapping || w == null || type != ActionMode.TYPE_FLOATING) return super.onWindowStartingActionMode(callback, type)
+    wrapping = true
+    try {
+      return (window.decorView as ViewParent).startActionModeForChild(w, NoMenu(callback), type)
+    } finally {
+      wrapping = false
+    }
+  }
+
+  private class NoMenu(private val c: ActionMode.Callback) : ActionMode.Callback2() {
+    override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean = c.onCreateActionMode(mode, menu).also { menu.clear() }
+    override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean = c.onPrepareActionMode(mode, menu).also { menu.clear() }
+    override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean = c.onActionItemClicked(mode, item)
+    override fun onDestroyActionMode(mode: ActionMode) = c.onDestroyActionMode(mode)
+    override fun onGetContentRect(mode: ActionMode, view: View, outRect: Rect) {
+      if (c is ActionMode.Callback2) c.onGetContentRect(mode, view, outRect) else super.onGetContentRect(mode, view, outRect)
+    }
   }
 
   override fun dispatchKeyEvent(event: KeyEvent): Boolean {

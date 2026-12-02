@@ -62,6 +62,8 @@ export const commands = {
 	androidHaptic: (kind: HapticKind, options?: InvokeOptions) => __TAURI_INVOKE<null>("android_haptic", { kind }, options),
 	/**  Follow the system's rotation, or lock/force an orientation. */
 	androidOrientation: (mode: OrientationMode, options?: InvokeOptions) => __TAURI_INVOKE<null>("android_orientation", { mode }, options),
+	/**  Window brightness 0..1 for the reader; null (or negative) gives it back to the system setting. */
+	androidBrightness: (level: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("android_brightness", { level }, options),
 	/**  The Android share sheet. */
 	androidShare: (request: ShareRequest, options?: InvokeOptions) => __TAURI_INVOKE<null>("android_share", { request }, options),
 	/**  The speech engine's voices, and whether read-aloud is available at all. */

@@ -57,6 +57,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             android::android_back_intercept,
             android::android_haptic,
             android::android_orientation,
+            android::android_brightness,
             android::android_share,
             android::android_tts_info,
             android::android_backup,
