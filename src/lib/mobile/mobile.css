@@ -55,3 +55,6 @@
 :root[data-form] button.switch[role='switch'] .thumb { top: 7px; left: 7px; width: 16px; height: 16px; }
 :root[data-form] button.switch[role='switch'][aria-checked='true'] { background: var(--accent); }
 :root[data-form] button.switch[role='switch'][aria-checked='true'] .thumb { translate: 22px 0; scale: 1.5; }
+
+/* Touch devices scroll with overlay indicators: the desktop's classic ::-webkit-scrollbar (tokens.css) would show as a bar. */
+:root[data-form] ::-webkit-scrollbar { display: none; }

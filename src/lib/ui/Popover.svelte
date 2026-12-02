@@ -51,10 +51,24 @@
     if (!open && isOpen) panel.hidePopover();
   });
 
+  // Chromium < 125 (older Android WebViews) has no CSS anchor positioning: place by hand, below/above the trigger.
+  function place(el: HTMLElement) {
+    const t = document.querySelector<HTMLElement>(`[popovertarget="${id}"]`)?.getBoundingClientRect();
+    if (!t) return;
+    const w = el.offsetWidth, h = el.offsetHeight, vw = innerWidth, vh = innerHeight;
+    const up = placement.startsWith('top') || (t.bottom + 6 + h > vh && t.top - 6 - h >= 0);
+    const x = placement.endsWith('start') ? t.left : placement.endsWith('end') ? t.right - w : t.left + t.width / 2 - w / 2;
+    el.style.inset = 'auto';
+    el.style.margin = '0';
+    el.style.left = `${Math.max(8, Math.min(x, vw - w - 8))}px`;
+    el.style.top = `${Math.max(8, up ? t.top - 6 - h : t.bottom + 6)}px`;
+  }
+
   function ontoggle(e: ToggleEvent) {
     const nowOpen = e.newState === 'open';
     open = nowOpen;
     if (nowOpen && panel) {
+      if (!CSS.supports('position-area', 'bottom')) place(panel);
       returnTo = document.activeElement as HTMLElement | null;
       if (onopen) onopen(panel);
       else panel.querySelector<HTMLElement>('[autofocus], button, input, select, textarea, [tabindex]:not([tabindex="-1"])')?.focus();

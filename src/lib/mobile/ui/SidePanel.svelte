@@ -83,7 +83,7 @@
     background: var(--surface);
     color: var(--text);
   }
-  .docked { flex: none; height: 100%; }
+  .docked { flex: none; height: 100%; padding-top: var(--inset-top); }
   .settling { transition: translate 160ms var(--ease-out); }
   .docked.right { border-left: 1px solid var(--border); }
   .docked.left { border-right: 1px solid var(--border); }

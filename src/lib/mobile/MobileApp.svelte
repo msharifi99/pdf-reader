@@ -12,6 +12,7 @@
   import { engineKindFor } from '../engines/sniff';
   import { ToastHost } from '../ui';
   import { app, closeBook, openDocument } from '../stores/app.svelte';
+  import { RESUME_KEY } from './resume';
   import { settings } from '../stores/settings.svelte';
   import ErrorDialog from '../shell/ErrorDialog.svelte';
   import { installThemeManager } from '../shell/theme.svelte';
@@ -107,6 +108,17 @@
     else if (top - prev > 4) nav.barScrolledAway = true;
     else if (prev - top > 4) nav.barScrolledAway = false;
   }
+
+  // Process death while reading (DESIGN 6.3): the book id outlives the process, the library reopens it (LibraryScreen.openLastBook).
+  $effect(() => {
+    const id = app.view === 'reader' ? app.book?.id : null;
+    try {
+      if (id && !/^(file|path):/.test(id)) localStorage.setItem(RESUME_KEY, id);
+      else localStorage.removeItem(RESUME_KEY);
+    } catch {
+      /* storage blocked: no restore */
+    }
+  });
 
   let fileInput: HTMLInputElement | undefined = $state();
   $effect(() => setFileInput(fileInput ?? null));

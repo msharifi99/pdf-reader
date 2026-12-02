@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+  import { boot } from '../resume';
   // The Library tab (DESIGN.md §5.1). Phone: greeting header (collapses to "Library"), Continue reading carousel,
   // toolbar + collection chips, 3-column grid, Book sheet, pull to sync. Tablet (rail): 88 dp header with the search
   // field, view, Sort / Filter popovers and Add; a row of Continue tiles; chips beside the label; a 150 dp grid; book
@@ -101,7 +102,15 @@
   /** "Open the last book when Quire starts" (Settings › Reading): once per cold start, unless something else opened. */
   async function openLastBook() {
     await settings.ready;
-    if (!settings.value.mobile.openLastBook || app.view !== 'library' || app.opening) return;
+    if (app.view !== 'library' || app.opening) return;
+    // The process died (or was swiped away) in the reader: go back to that book, whatever the setting says.
+    const resume = boot.resume;
+    boot.resume = null; // once per process
+    if (resume) {
+      const b = (await core.getBook(resume).catch(() => null)) as Book | null;
+      if (b && app.view === 'library' && !app.opening) return void openLibraryBook(b);
+    }
+    if (!settings.value.mobile.openLastBook) return;
     const [last] = await core.continueReading(1).catch(() => [] as Book[]);
     if (last && app.view === 'library' && !app.opening) void openLibraryBook(last);
   }

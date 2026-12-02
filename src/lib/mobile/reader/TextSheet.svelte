@@ -6,9 +6,9 @@
   import { BottomSheet, Stepper, type Detent } from '../ui';
   import { Menu, SegmentedControl, Slider, Switch } from '../../ui';
   import IconButton from '../ui/IconButton.svelte';
-  import { settings } from '../../stores/settings.svelte';
+  import { settings, SETTINGS_DEFAULTS } from '../../stores/settings.svelte';
   import { commands } from '../../commands';
-  import { bundledFonts, defaultTypography, typographyLimits as L } from '../../design/fonts';
+  import { bundledFonts, typographyLimits as L } from '../../design/fonts';
   import { setTypography } from '../../reader/commands.svelte';
   import type { PublisherOverride, TypographyProfile } from '../../engines/types';
   import type { ReaderCtx } from './state.svelte';
@@ -62,7 +62,7 @@
   ]);
   function reset() {
     const p = settings.value.typographyProfiles.find((x) => x.id === settings.value.activeTypographyProfile);
-    set({ ...(p ? ($state.snapshot(p.profile) as TypographyProfile) : defaultTypography) });
+    set({ ...(p ? ($state.snapshot(p.profile) as TypographyProfile) : SETTINGS_DEFAULTS.typography) }); // the form's defaults (17 on phones), not the desktop's
   }
   const overrides: { value: PublisherOverride; label: string }[] = [
     { value: 'off', label: 'Keep' },
