@@ -34,7 +34,7 @@ export class WebtoonView implements PageView {
   ) {
     this.scrollEl = document.createElement('div');
     this.scrollEl.className = 'q-view q-webtoon';
-    this.scrollEl.style.cssText = 'position:absolute;inset:0;overflow:auto;scrollbar-width:none;touch-action:none;overflow-anchor:none;';
+    this.scrollEl.style.cssText = 'position:absolute;inset:0;overflow:auto;scrollbar-width:none;touch-action:pan-x pan-y;overflow-anchor:none;';
     this.strip = document.createElement('div');
     this.strip.className = 'q-strip';
     this.strip.style.cssText = 'position:relative;margin:0 auto;';
@@ -202,6 +202,41 @@ export class WebtoonView implements PageView {
     this.scrollEl.scrollTop = this.tops[at]! + fy * this.heights[at]! - px;
     this.scrollEl.scrollLeft = fx * this.width - (cx - rect.left);
     this.tick('presentation');
+  }
+
+  // Touch zoom (the browser keeps one-finger momentum scrolling; the pinch is ours).
+  private pz: { z0: number; lx: number; ly: number; cur: number } | null = null;
+  private zoomNow(): number {
+    const s = this.host.settings();
+    return s.fit === 'custom' ? s.zoom : 1;
+  }
+  fitScale(): number {
+    return 1;
+  }
+  currentScale(): number {
+    return this.zoomNow();
+  }
+  zoomed(): boolean {
+    return this.zoomNow() > 1.04;
+  }
+  pinchStart(x: number, y: number): void {
+    this.pz = { z0: this.zoomNow(), lx: x, ly: y, cur: this.zoomNow() };
+  }
+  pinchMove(scale: number, x: number, y: number, maxRel: number): void {
+    const p = this.pz;
+    if (!p) return;
+    const next = clamp(p.z0 * scale, 0.85, maxRel);
+    if (next !== p.cur) this.zoomAt(next / p.cur, x, y);
+    p.cur = next;
+    this.scrollEl.scrollLeft -= x - p.lx;
+    this.scrollEl.scrollTop -= y - p.ly;
+    p.lx = x;
+    p.ly = y;
+  }
+  pinchEnd(): boolean {
+    const p = this.pz;
+    this.pz = null;
+    return !!p && p.cur <= 1.04;
   }
 
   stats(): Record<string, number> {

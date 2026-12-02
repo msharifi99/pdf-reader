@@ -14,6 +14,9 @@
  *  4. getVisibleRange starts the range on the first non-space character. The bisect can stop on the collapsed
  *     space that ends the previous page's last line ("as he| comes"); a CFI there resolves to the previous page, so
  *     a saved position reopened one page early whenever a page began exactly at a line wrap.
+ *  7. Touch: a swipe settles by distance / velocity (attributes `turn-distance` as a fraction of the page, default 0.25, and
+ *     `turn-velocity` in px/ms, default 0.35; `no-swipe` disables the drag) instead of projecting the velocity half a page; a
+ *     pause before lifting the finger reads as no fling; the page the touch began on is the reference.
  *  6. #scrollTo clears `#justAnchored` when the container did not move: no scroll event comes to clear it, so in
  *     scrolled flow the reader's first scroll after entering a section went unreported (position and progress lagged).
  */
@@ -867,10 +870,15 @@ export class Paginator extends HTMLElement {
         const { start, end, pages, size } = this
         const min = Math.abs(offset) - a
         const max = Math.abs(offset) + b
-        const d = velocity * (this.#rtl ? -size : size)
+        // QUIRE: turn when dragged past `turn-distance` of a page or flung faster than `turn-velocity` px/ms
+        const dist = parseFloat(this.getAttribute('turn-distance')) || 0.25
+        const fast = parseFloat(this.getAttribute('turn-velocity')) || 0.35
+        const page0 = this.#touchState?.page0 ?? Math.floor((start + end) / 2 / size)
+        const v = isNaN(velocity) ? 0 : velocity * (this.#rtl ? -1 : 1) // + = towards the end of the book
+        const moved = start / size - page0
+        const dir = Math.abs(v) >= fast ? Math.sign(v) : Math.abs(moved) >= dist ? Math.sign(moved) : 0
         const page = Math.floor(
-            Math.max(min, Math.min(max, (start + end) / 2
-                + (isNaN(d) ? 0 : d))) / size)
+            Math.max(min, Math.min(max, (page0 + 0.5 + dir) * size)) / size)
 
         this.#scrollToPage(page, 'snap').then(() => {
             const dir = page <= 0 ? -1 : page >= pages - 1 ? 1 : null
@@ -886,13 +894,14 @@ export class Paginator extends HTMLElement {
             x: touch?.screenX, y: touch?.screenY,
             t: e.timeStamp,
             vx: 0, xy: 0,
+            page0: this.#view ? this.page : 0, // QUIRE: the page the touch began on
         }
     }
     #onTouchMove(e) {
         const state = this.#touchState
         if (state.pinched) return
         state.pinched = globalThis.visualViewport.scale > 1
-        if (this.scrolled || state.pinched) return
+        if (this.scrolled || state.pinched || this.hasAttribute('no-swipe')) return
         if (e.touches.length > 1) {
             if (this.#touchScrolled) e.preventDefault()
             return
@@ -919,9 +928,11 @@ export class Paginator extends HTMLElement {
             this.scrollBy(0, dy)
         }
     }
-    #onTouchEnd() {
+    #onTouchEnd(e) {
         this.#touchScrolled = false
         if (this.scrolled) return
+        // QUIRE: a pause before lifting the finger is not a fling
+        if (this.#touchState && e?.timeStamp - this.#touchState.t > 100) this.#touchState.vx = this.#touchState.vy = 0
 
         // XXX: Firefox seems to report scale as 1... sometimes...?
         // at this point I'm basically throwing `requestAnimationFrame` at

@@ -15,7 +15,9 @@ import * as CFI from 'foliate-js/epubcfi.js';
 import { SectionProgress } from 'foliate-js/progress.js';
 import { searchMatcher } from 'foliate-js/search.js';
 import { textWalker } from 'foliate-js/text-walker.js';
+import { recognise } from '../touch';
 import {
+  DEFAULT_TOUCH,
   EngineError,
   type Anchor,
   type AnchorRegion,
@@ -42,6 +44,7 @@ import {
   type TextRange,
   type TextStreamOptions,
   type TocEntry,
+  type TouchOptions,
 } from '../types';
 import { drawFor } from './decorations';
 import { FONT_FILES, fontFaceCss, stackFor } from './fontfaces';
@@ -171,6 +174,8 @@ export class ReflowEngine implements Engine {
   private chCache = new Map<string, number>();
   private resizeTimer = 0;
   private onMotion = () => this.applyLayout();
+  private touchOpts: TouchOptions = { ...DEFAULT_TOUCH };
+  private ptype: 'touch' | 'pen' | 'mouse' = 'mouse';
 
   // -------------------------------------------------------------------------------------------
   // open
@@ -450,6 +455,7 @@ export class ReflowEngine implements Engine {
     renderer.addEventListener('scroll', () => (this.scrolledAt = performance.now()));
     host.addEventListener('click', this.onHostClick);
     host.addEventListener('wheel', this.onWheel, { passive: false });
+    host.addEventListener('pointerdown', this.trackPointer, { capture: true });
     this.reducedMotion?.addEventListener('change', this.onMotion);
     this.resizeObs = new ResizeObserver(() => {
       clearTimeout(this.resizeTimer);
@@ -460,6 +466,7 @@ export class ReflowEngine implements Engine {
     this.lastAttrs = {};
     this.applyStyles();
     this.applyLayout();
+    this.setTouchOptions({});
 
     this.initialPending = true;
     const resolved = (locator && this.resolveLocator(locator)) || { index: this.firstLinear(), anchor: 0 };
@@ -478,6 +485,7 @@ export class ReflowEngine implements Engine {
     this.resizeObs = null;
     this.reducedMotion?.removeEventListener('change', this.onMotion);
     this.host?.removeEventListener('click', this.onHostClick);
+    this.host?.removeEventListener('pointerdown', this.trackPointer, { capture: true });
     this.host?.removeEventListener('wheel', this.onWheel);
     try {
       this.view?.close();
@@ -571,6 +579,21 @@ export class ReflowEngine implements Engine {
   }
 
   /** Engine-specific switches that are not part of Presentation. */
+  /** Touch options this engine honours: `pinch` (emits `pinch` events), `swipe`, `turnDistance`/`turnVelocity`, `turnMs`, `turnAnimation`. */
+  setTouchOptions(o: Partial<TouchOptions>): void {
+    this.touchOpts = { ...this.touchOpts, ...o };
+    const r = this.renderer;
+    if (r) {
+      r.setAttribute('turn-distance', String(this.touchOpts.turnDistance));
+      r.setAttribute('turn-velocity', String(this.touchOpts.turnVelocity));
+      r.toggleAttribute('no-swipe', !this.touchOpts.swipe);
+    }
+    const ro: Partial<ReflowOptions> = {};
+    if (o.turnMs !== undefined) ro.pageTurnMs = o.turnMs;
+    if (o.turnAnimation !== undefined) ro.animatePageTurns = o.turnAnimation === 'slide';
+    if (Object.keys(ro).length) this.setOptions(ro);
+  }
+
   setOptions(o: Partial<ReflowOptions>): void {
     this.opts = { ...this.opts, ...o };
     if (!this.renderer) return;
@@ -881,6 +904,37 @@ export class ReflowEngine implements Engine {
     }
     doc.addEventListener('wheel', this.onWheel, { passive: false });
     doc.addEventListener('click', (e) => this.onDocClick(doc, e));
+    // touch: tap bookkeeping, pinch (-> `pinch` events, the UI maps them to text size), no native context menu
+    doc.addEventListener('pointerdown', this.trackPointer, { capture: true });
+    doc.addEventListener('contextmenu', (e) => this.ptype !== 'mouse' && e.preventDefault());
+    const root = doc.documentElement;
+    root.style.touchAction = 'pan-x pan-y'; // the browser must not pinch-zoom the page itself
+    let pinchOn = false;
+    const pinchAt = (phase: 'start' | 'change' | 'end', scale: number, x: number, y: number) => {
+      if (!this.touchOpts.pinch) return;
+      const p = this.rectToTarget(doc, { left: x, top: y, width: 0, height: 0 });
+      const w = Math.max(1, this.target?.clientWidth ?? 1);
+      const h = Math.max(1, this.target?.clientHeight ?? 1);
+      this.emit('pinch', { phase, scale, x: p.x / w, y: p.y / h, handled: false });
+    };
+    let last = { s: 1, x: 0, y: 0 };
+    recognise(root, {
+      claim: () => null, // one-finger swipes are the paginator's (and native scrolling's)
+      hasSelection: () => !!doc.getSelection() && !doc.getSelection()!.isCollapsed,
+      pinchStart: (x, y) => {
+        pinchOn = true;
+        last = { s: 1, x, y };
+        pinchAt('start', 1, x, y);
+      },
+      pinchMove: (s, x, y) => {
+        last = { s, x, y };
+        pinchAt('change', s, x, y);
+      },
+      pinchEnd: () => {
+        if (pinchOn) pinchAt('end', last.s, last.x, last.y);
+        pinchOn = false;
+      },
+    });
     doc.addEventListener('selectionchange', () => this.scheduleSelection());
     // Block native drag of images/links out of the page.
     doc.addEventListener('dragstart', (e) => e.preventDefault());
@@ -918,26 +972,45 @@ export class ReflowEngine implements Engine {
       .map((r) => this.rectToTarget(doc, r));
   }
 
+  private trackPointer = (e: PointerEvent) => {
+    this.ptype = e.pointerType === 'touch' ? 'touch' : e.pointerType === 'pen' ? 'pen' : 'mouse';
+  };
+
+  private emitTap(x: number, y: number, hit: 'page' | 'link' | 'annotation') {
+    const w = Math.max(1, this.target?.clientWidth ?? 1);
+    const h = Math.max(1, this.target?.clientHeight ?? 1);
+    this.emit('tap', { x: x / w, y: y / h, px: x, py: y, hit, pointerType: this.ptype });
+  }
+
   private onDocClick(doc: Document, e: MouseEvent) {
     const sel = doc.getSelection();
     if (sel && !sel.isCollapsed) return;
+    const p = this.rectToTarget(doc, { left: e.clientX, top: e.clientY, width: 0, height: 0 });
     const t = e.target as Element | null;
-    if (t?.closest?.('a[href]')) return;
+    if (t?.closest?.('a[href]')) return this.emitTap(p.x, p.y, 'link');
     const c = this.contents();
-    const [key, range] = c?.overlayer?.hitTest(e) ?? [];
+    let hit: [string?, Range?] = c?.overlayer?.hitTest(e) ?? [];
+    // a fingertip is not a pixel: look a little around the point (highlights are one line tall)
+    if (!hit[0] && this.ptype !== 'mouse')
+      for (const [dx, dy] of [[0, -10], [0, 10], [-8, 0], [8, 0], [0, -16], [0, 16]]) {
+        hit = c?.overlayer?.hitTest({ x: e.clientX + dx, y: e.clientY + dy }) ?? [];
+        if (hit[0]) break;
+      }
+    const [key, range] = hit;
     if (typeof key === 'string' && key.startsWith('annotations:')) {
       const rects = range ? this.rangeRects(doc, range) : [];
       const rect = rects[0] ?? { x: e.clientX, y: e.clientY, width: 0, height: 0 };
       this.emit('decorationclick', { layer: 'annotations', id: key.slice('annotations:'.length), rect });
-      return;
+      return this.emitTap(p.x, p.y, 'annotation');
     }
-    const p = this.rectToTarget(doc, { left: e.clientX, top: e.clientY, width: 0, height: 0 });
     this.emitPointer(p.x, p.y, e.button);
+    this.emitTap(p.x, p.y, 'page');
   }
 
   private onHostClick = (e: MouseEvent) => {
     const tr = this.target!.getBoundingClientRect();
     this.emitPointer(e.clientX - tr.left, e.clientY - tr.top, e.button);
+    this.emitTap(e.clientX - tr.left, e.clientY - tr.top, 'page');
   };
 
   private emitPointer(x: number, y: number, button: number) {

@@ -1,4 +1,4 @@
-import type { EngineEventMap, Fit, Presentation, ReadingDirection, RelocatedEvent, Spread } from '../types';
+import type { EngineEventMap, Fit, Presentation, ReadingDirection, RelocatedEvent, Spread, TouchOptions } from '../types';
 import type { Painter, TintState } from './painter';
 import type { Size } from './layout';
 
@@ -17,7 +17,14 @@ export interface ViewHost {
   reduceMotion(): boolean;
   relocated(page: number, y: number, reason: RelocatedEvent['reason']): void;
   presentation(p: Partial<Presentation>): void;
-  pointer(ev: EngineEventMap['pointer']): void;
+  /** A click/tap. `hold` (touch only) postpones the `tap` event while a double-tap may follow. */
+  pointer(ev: EngineEventMap['pointer'], kind: 'touch' | 'pen' | 'mouse', hold?: (fire: () => void) => void): void;
+  touchOptions(): TouchOptions;
+  /** The fit mode the reader is in when not zoomed by hand (what pinching back to 1x returns to). */
+  fitMode(): Fit;
+  restoreFit(): void;
+  /** Report a pinch (the engine emits `pinch`, `handled: true`). */
+  pinchEvent(phase: 'start' | 'change' | 'end', scale: number, x: number, y: number): void;
   layoutChanged(): void;
   /** A page box (`.q-pg`, holding the canvas) was created: the engine adds the OCR and decoration layers. */
   mounted(page: number, box: HTMLElement): void;
@@ -40,6 +47,20 @@ export interface PageView {
   zoomAt(factor: number, clientX: number, clientY: number): void;
   /** The element that scrolls (for drag-pan). */
   scroller(): HTMLElement | null;
+  /** Touch zoom: scale of the fit mode (the 1x of the pinch range), current scale, and whether zoomed past fit. */
+  fitScale?(): number;
+  currentScale?(): number;
+  zoomed?(): boolean;
+  /** Pinch: `scale` is relative to the start of the gesture. `pinchEnd` returns true when the view is back at fit. */
+  pinchStart?(x: number, y: number): void;
+  pinchMove?(scale: number, x: number, y: number, maxRel: number): void;
+  pinchEnd?(): boolean;
+  /** Paged views only: swipe to turn and pan when zoomed. */
+  swipeMove?(dx: number): void;
+  swipeEnd?(dx: number, vx: number, o: { turnDistance: number; turnVelocity: number; turnMs: number }): void;
+  cancelSwipe?(): void;
+  canPan?(axis: 'x' | 'y', dir: number): boolean;
+  panBy?(dx: number, dy: number): boolean;
   stats(): Record<string, number>;
   dispose(): void;
 }

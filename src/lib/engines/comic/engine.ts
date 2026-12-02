@@ -5,6 +5,7 @@
  */
 import { cacheBudget, HIDDEN_KEEP, onHidden } from '../memory';
 import {
+  DEFAULT_TOUCH,
   EngineError,
   type Anchor,
   type BookHandle,
@@ -35,6 +36,7 @@ import {
   type TextRange,
   type TextStreamOptions,
   type Theme,
+  type TouchOptions,
   type TocEntry,
 } from '../types';
 import { ByteLru } from '../pdf/lru';
@@ -52,7 +54,7 @@ import { openSource, type PageSource } from './sources';
 import { WebtoonView } from './webtoon';
 
 /** Decoded-bitmap budget (RGBA bytes). ~40 typical pages. */
-const CACHE_BYTES = cacheBudget(320, 20, 96);
+const CACHE_BYTES = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? cacheBudget(160, 14, 64) : cacheBudget(320, 20, 96);
 
 const DEFAULT_THEME: Theme = {
   id: 'comic-default',
@@ -113,6 +115,9 @@ export class ComicEngine implements Engine {
   private readonly painter = new Painter();
   private pres: ComicPresentation = { theme: DEFAULT_THEME, pageTint: 'original', flow: 'paginated', spread: 'single', zoom: 1, fit: 'page', direction: 'ltr', rotation: 0 };
   private directionChosen = false;
+  private touchOpts: TouchOptions = { ...DEFAULT_TOUCH };
+  /** The last fit mode that was not 'custom'. */
+  private fitMode: Fit = 'page';
   private decos: Record<DecorationLayer, Decoration[]> = { annotations: [], search: [], speech: [] };
   private selection: EngineSelection | null = null;
   private selAbort: AbortController | null = null;
@@ -299,6 +304,10 @@ export class ComicEngine implements Engine {
     }
   }
 
+  setTouchOptions(o: Partial<TouchOptions>): void {
+    this.touchOpts = { ...this.touchOpts, ...o };
+  }
+
   setPresentation(p: Partial<Presentation>): void {
     const before = { ...this.pres };
     const n = this.pres;
@@ -307,6 +316,7 @@ export class ComicEngine implements Engine {
     if (p.flow) n.flow = p.flow;
     if (p.spread) n.spread = p.spread;
     if (p.fit) n.fit = p.fit;
+    if (n.fit !== 'custom') this.fitMode = n.fit;
     if (p.zoom !== undefined && Number.isFinite(p.zoom)) n.zoom = clamp(p.zoom, 0.05, 8);
     if (p.direction) {
       n.direction = p.direction;
@@ -433,10 +443,26 @@ export class ComicEngine implements Engine {
       if (p.zoom !== undefined && Math.abs(p.zoom - this.pres.zoom) > 0.001) changed.zoom = this.pres.zoom = p.zoom;
       if (Object.keys(changed).length) this.emit('presentationchange', changed);
     },
-    pointer: (ev) => {
-      const hit = this.hitDecoration(ev.x, ev.y);
-      if (hit) this.emit('decorationclick', hit);
-      else this.emit('pointer', ev);
+    touchOptions: () => this.touchOpts,
+    fitMode: () => this.fitMode,
+    restoreFit: () => this.setPresentation({ fit: this.fitMode }),
+    pinchEvent: (phase, scale, x, y) => {
+      const r = this.root?.getBoundingClientRect();
+      if (r) this.emit('pinch', { phase, scale, x: (x - r.left) / Math.max(1, r.width), y: (y - r.top) / Math.max(1, r.height), handled: true });
+    },
+    pointer: (ev, kind, hold) => {
+      const hit = this.hitDecoration(ev.x, ev.y, kind === 'mouse' ? 0 : 16);
+      const w = Math.max(1, this.root?.clientWidth ?? 1);
+      const h = Math.max(1, this.root?.clientHeight ?? 1);
+      const tap = (what: 'page' | 'annotation') => this.emit('tap', { x: ev.x / w, y: ev.y / h, px: ev.x, py: ev.y, hit: what, pointerType: kind });
+      if (hit) {
+        this.emit('decorationclick', hit);
+        tap('annotation');
+      } else {
+        this.emit('pointer', ev);
+        if (hold) hold(() => tap('page'));
+        else tap('page');
+      }
     },
     mounted: (page, box) => {
       box.insertAdjacentHTML('beforeend', '<div class="q-deco"></div><div class="q-ocr"></div>');
@@ -740,14 +766,15 @@ export class ComicEngine implements Engine {
   }
 
   /** The smallest drawn annotation under a click (root-relative px), as a `decorationclick` payload. */
-  private hitDecoration(x: number, y: number): EngineEventMap['decorationclick'] | null {
+  private hitDecoration(x: number, y: number, pad = 0): EngineEventMap['decorationclick'] | null {
     const root = this.root;
     if (!root) return null;
     const rr = root.getBoundingClientRect();
     let best: { el: HTMLElement; area: number } | null = null;
     for (const el of root.querySelectorAll<HTMLElement>('.q-d[data-layer="annotations"]:not(.q-d-bookmark)')) {
       const r = el.getBoundingClientRect();
-      if (x + rr.left < r.left || x + rr.left > r.right || y + rr.top < r.top || y + rr.top > r.bottom) continue;
+      const py = Math.max(0, (32 - r.height) / 2) * (pad ? 1 : 0); // fingers: a 32 px tall target
+      if (x + rr.left < r.left - pad / 2 || x + rr.left > r.right + pad / 2 || y + rr.top < r.top - py || y + rr.top > r.bottom + py) continue;
       if (!best || r.width * r.height < best.area) best = { el, area: r.width * r.height };
     }
     if (!best) return null;

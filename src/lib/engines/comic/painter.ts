@@ -9,7 +9,7 @@ export interface TintState {
 }
 
 /** Backing-store cap per side; beyond this the canvas is CSS-scaled (extreme zoom). */
-const MAX_BACKING = 4096;
+const MAX_BACKING = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 3072 : 4096;
 
 export class Painter {
   private gl: GlTinter | null | undefined;

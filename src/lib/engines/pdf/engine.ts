@@ -3,7 +3,9 @@ import { cacheBudget, HIDDEN_KEEP, onHidden } from '../memory';
 import 'pdfjs-dist/web/pdf_viewer.css';
 import type { PDFPageProxy, PageViewport } from 'pdfjs-dist';
 import { AnnotationLayerBuilder, EventBus, PDFLinkService, PDFScriptingManager, TextLayerBuilder } from 'pdfjs-dist/web/pdf_viewer.mjs';
-import { EngineError } from '../types';
+import { DEFAULT_TOUCH, EngineError, type Fit, type TouchOptions } from '../types';
+import { TapResolver, trackPointerType } from '../touch';
+import { PdfTouch } from './touch';
 import type {
   Anchor, AnchorRegion, BookHandle, BookSource, Decoration, DecorationLayer, Engine, EngineEventHandler, EngineEventMap, EngineKind, EngineSelection,
   Locator, OcrWord, OpenOptions, Presentation, Rect, RelocatedEvent, ResolvedAnchor, SearchHit, SearchOptions, TextChunk, TextRange, TextStreamOptions, Theme,
@@ -21,8 +23,10 @@ import { fuzzyFind, makeQuote, quadsFor, rangeForQuads } from './textindex';
 const PAD = 16; // space around the page column when fitting
 /** What the bitmap cache keeps once the reader has been still for a while. */
 const IDLE_KEEP = 24 * 1024 * 1024;
-const BITMAP_BUDGET = cacheBudget(300, 24);
-const MAX_CANVAS_PIXELS = 32e6;
+// phones: a 5x pinch on a 3x-density screen would otherwise ask for a 128 MB canvas per page
+const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const MAX_CANVAS_PIXELS = COARSE ? 10e6 : 32e6;
+const BITMAP_BUDGET = COARSE ? cacheBudget(160, 20, 48) : cacheBudget(300, 24);
 const MAX_ACTIVE_RENDERS = 2;
 const ZOOM_SETTLE_MS = 140;
 
@@ -138,6 +142,14 @@ export class PdfEngine implements Engine {
   private formSavedEdits = 0;
   private rotateBusy = false;
 
+  // touch
+  private touchOpts: TouchOptions = { ...DEFAULT_TOUCH };
+  private touch?: PdfTouch;
+  private tapper = new TapResolver(() => this.touchOpts, (x, y) => this.touch?.toggleZoom(x, y));
+  private pointerType: () => 'touch' | 'pen' | 'mouse' = () => 'mouse';
+  /** The last fit mode that was not 'custom' (what a pinch back to 1x returns to). */
+  private fitMode: Fit = 'width';
+
   // location
   private last: RelocatedEvent | null = null;
   private pendingReason: RelocatedEvent['reason'] = 'scroll';
@@ -173,6 +185,10 @@ export class PdfEngine implements Engine {
   /** The shell opens external links; the engine never opens windows itself. */
   setExternalLinkHandler(fn: ((href: string) => void) | undefined): void {
     this.onExternalLink = fn;
+  }
+
+  setTouchOptions(o: Partial<TouchOptions>): void {
+    this.touchOpts = { ...this.touchOpts, ...o };
   }
 
   /** Spread layout option: keep page 1 alone (as a book cover). Default true. */
@@ -298,6 +314,9 @@ export class PdfEngine implements Engine {
 
     root.addEventListener('scroll', () => this.scheduleUpdate(), { passive: true, signal });
     root.addEventListener('wheel', (e) => this.onWheel(e), { passive: false, signal });
+    this.pointerType = trackPointerType(root, signal);
+    root.addEventListener('contextmenu', (e) => this.pointerType() !== 'mouse' && e.preventDefault(), { signal }); // Quire draws its own menus
+    this.touch = new PdfTouch(this.touchHost(root), signal);
     root.addEventListener('click', (e) => this.onClick(e), { capture: true, signal });
     // Acrobat runs a checkbox's "Mouse Up" script after the toggle, then recalculates; form logic (e.g. 3-state
     // proficiency boxes) relies on it. pdf.js sends Mouse Up before the toggle, and its change handler recalculates with
@@ -400,9 +419,9 @@ export class PdfEngine implements Engine {
   }
 
   /** Effective zoom for the current fit mode, using the row at `rowIdx` as reference. */
-  private effectiveZoom(rowIdx: number): number {
+  private effectiveZoom(rowIdx: number, fit: Fit = this.pres.fit): number {
     const root = this.root!;
-    if (this.pres.fit === 'custom') return clampZoom(this.pres.zoom);
+    if (fit === 'custom') return clampZoom(this.pres.zoom);
     const pages = this.rows[rowIdx] ?? [0];
     let w = (pages.length - 1) * PAGE_GAP;
     let h = 0;
@@ -411,22 +430,22 @@ export class PdfEngine implements Engine {
       w += s.w;
       h = Math.max(h, s.h);
     }
-    return clampZoom(fitZoom(this.pres.fit, { w: root.clientWidth, h: root.clientHeight }, { w, h }, PAD, this.pres.zoom));
+    return clampZoom(fitZoom(fit, { w: root.clientWidth, h: root.clientHeight }, { w, h }, PAD, this.pres.zoom));
   }
 
   /**
    * Recompute the whole layout and put the viewport back on `anchor` (a page position, or a point
    * under the cursor when zooming). Mounted rows are repositioned and resized in place.
    */
-  private relayout(anchor: { page: number; y: number; end?: boolean }, reason: RelocatedEvent['reason'] = 'navigation', point?: { cx: number; cy: number }): void {
+  private relayout(anchor: { page: number; y: number; end?: boolean }, reason: RelocatedEvent['reason'] = 'navigation', point?: { cx: number; cy: number; fx?: number; fy?: number }): void {
     const root = this.root, inner = this.inner, doc = this.doc;
     if (!root || !inner || !doc) return;
     const old = this.layout;
     let pointAnchor: { row: number; frac: number; fx: number } | undefined;
     if (point && old) {
-      const docY = root.scrollTop + point.cy;
+      const docY = root.scrollTop + (point.fy ?? point.cy);
       const row = rowAt(old.tops, docY);
-      pointAnchor = { row, frac: (docY - old.tops[row]) / (old.heights[row] || 1), fx: (root.scrollLeft + point.cx) / Math.max(1, inner.offsetWidth) };
+      pointAnchor = { row, frac: (docY - old.tops[row]) / (old.heights[row] || 1), fx: (root.scrollLeft + (point.fx ?? point.cx)) / Math.max(1, inner.offsetWidth) };
     }
     const centerFrac = inner.offsetWidth ? (root.scrollLeft + root.clientWidth / 2) / inner.offsetWidth : 0.5;
     const refRow = old ? (old.rowOfPage[anchor.page] ?? 0) : 0;
@@ -453,6 +472,7 @@ export class PdfEngine implements Engine {
       this.beginSettle();
       this.emit('presentationchange', { zoom: this.zoom, fit: this.pres.fit });
     }
+    this.touch?.refresh();
     this.update(reason);
     this.emitLayout();
   }
@@ -888,6 +908,11 @@ export class PdfEngine implements Engine {
       const cur = rowAt(this.layout.tops, root.scrollTop + root.clientHeight / 2);
       const r = cur + dir;
       if (r < 0 || r >= this.rows.length) return false;
+      if (this.touchOpts.turnAnimation === 'slide' && this.touch) {
+        await this.touch.slide(dir);
+        await this.awaitPage(this.last?.progress.page?.index ?? 0);
+        return true;
+      }
       root.scrollTop = this.layout.tops[r];
     } else {
       const max = root.scrollHeight - root.clientHeight;
@@ -951,6 +976,8 @@ export class PdfEngine implements Engine {
   setPresentation(p: Partial<Presentation>): void {
     const prev = this.pres;
     this.pres = { ...prev, ...p, theme: p.theme ?? prev.theme };
+    if (this.pres.fit !== 'custom') this.fitMode = this.pres.fit;
+    if (p.flow || p.spread || p.rotation !== undefined) this.touch?.reset();
     if (!this.root || !this.doc) return;
     if (p.theme) this.applyThemeVars();
     if (p.theme || (p.pageTint && p.pageTint !== prev.pageTint)) this.retintAll();
@@ -974,13 +1001,15 @@ export class PdfEngine implements Engine {
     this.zoomTo(this.zoom * factor, at);
   }
 
-  private zoomTo(z: number, at?: { x: number; y: number }): void {
+  /** Zoom to `z`; the content point that is under `from` (default `at`) ends up under `at` (client px). */
+  private zoomTo(z: number, at?: { x: number; y: number }, from?: { x: number; y: number }): void {
     if (!this.root) return;
     const r = this.root.getBoundingClientRect();
     const cx = at ? at.x - r.left : r.width / 2;
     const cy = at ? at.y - r.top : r.height / 2;
+    if (this.pres.fit !== 'custom') this.fitMode = this.pres.fit;
     this.pres = { ...this.pres, fit: 'custom', zoom: clampZoom(z) };
-    this.relayout(this.captureAnchor(), 'presentation', { cx, cy });
+    this.relayout(this.captureAnchor(), 'presentation', { cx, cy, fx: from ? from.x - r.left : undefined, fy: from ? from.y - r.top : undefined });
     this.beginSettle();
   }
 
@@ -992,6 +1021,16 @@ export class PdfEngine implements Engine {
   }
 
   private onClick(e: MouseEvent): void {
+    const t = this.target?.getBoundingClientRect();
+    const type = this.pointerType();
+    const tap = (hit: 'page' | 'link' | 'annotation' | 'form') => {
+      if (!t) return;
+      const px = e.clientX - t.left;
+      const py = e.clientY - t.top;
+      const fire = () => this.emit('tap', { x: px / Math.max(1, t.width), y: py / Math.max(1, t.height), px, py, hit, pointerType: type });
+      if (hit === 'page') this.tapper.page(type, e.clientX, e.clientY, fire);
+      else fire();
+    };
     const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
     if (a && this.root?.contains(a)) {
       const href = a.getAttribute('href') ?? '';
@@ -1001,22 +1040,54 @@ export class PdfEngine implements Engine {
         this.emit('link', { href: a.href, external: true });
         this.onExternalLink?.(a.href);
       }
+      tap('link');
       return;
     }
-    if ((e.target as Element | null)?.closest?.('input,textarea,select,button')) return;
+    if ((e.target as Element | null)?.closest?.('input,textarea,select,button')) return tap('form');
     if (window.getSelection()?.toString()) return;
-    const t = this.target?.getBoundingClientRect();
     if (!t) return;
     // a click on an annotation box is that annotation's, not a page-turn zone (deco layers ignore the pointer, so hit-test)
     for (const el of this.root?.querySelectorAll<HTMLElement>('.q-d[data-layer="annotations"]') ?? []) {
       const b = el.getBoundingClientRect();
-      if (e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom) {
+      // fingers are imprecise: pad the hit box to 32 px tall
+      const pad = type === 'mouse' ? 0 : Math.max(0, (32 - b.height) / 2);
+      if (e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top - pad && e.clientY <= b.bottom + pad) {
         this.emit('decorationclick', { layer: 'annotations', id: el.dataset.deco!, rect: { x: b.left - t.left, y: b.top - t.top, width: b.width, height: b.height } });
+        tap('annotation');
         return;
       }
     }
     const x = e.clientX - t.left;
     this.emit('pointer', { x, y: e.clientY - t.top, zone: x < t.width / 3 ? 'left' : x > (t.width * 2) / 3 ? 'right' : 'center', button: e.button });
+    tap('page');
+  }
+
+  private touchHost(root: HTMLElement): import('./touch').PdfTouchHost {
+    return {
+      root,
+      opts: () => this.touchOpts,
+      paginated: () => this.pres.flow === 'paginated',
+      rtl: () => this.pres.direction === 'rtl',
+      curRow: () => rowAt(this.layout.tops, root.scrollTop + root.clientHeight / 2),
+      rowCount: () => this.rows.length,
+      rowTop: (r) => this.layout.tops[r] ?? 0,
+      rowHeight: (r) => this.layout.heights[r] ?? 0,
+      rowWidth: (r) => { const el = this.rowViews.get(r)?.el; return el ? [...el.children].reduce((w, c, i) => w + (c as HTMLElement).offsetWidth + (i ? PAGE_GAP : 0), 0) : 0; },
+      rowEl: (r) => this.rowViews.get(r)?.el,
+      commitRow: (r) => {
+        root.scrollTop = this.layout.tops[r];
+        this.update('page-turn');
+      },
+      zoom: () => this.zoom,
+      fitZoom: () => this.effectiveZoom(rowAt(this.layout.tops, root.scrollTop + root.clientHeight / 2), this.fitMode),
+      zoomTo: (z, at, from) => this.zoomTo(z, at, from),
+      restoreFit: () => this.setPresentation({ fit: this.fitMode }),
+      hasSelection: () => !!window.getSelection()?.toString(),
+      pinchEvent: (phase, scale, x, y) => {
+        const t = this.target?.getBoundingClientRect();
+        if (t) this.emit('pinch', { phase, scale, x: (x - t.left) / Math.max(1, t.width), y: (y - t.top) / Math.max(1, t.height), handled: true });
+      },
+    };
   }
 
   // ---- decorations, anchors ------------------------------------------------------------------

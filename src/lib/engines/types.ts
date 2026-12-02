@@ -394,6 +394,37 @@ export interface OcrWord {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Touch
+// ---------------------------------------------------------------------------------------------
+
+export interface TouchOptions {
+  /** Horizontal swipe turns pages in paginated flows (the page follows the finger). Default true. */
+  swipe: boolean;
+  /** Two-finger pinch zooms fixed layouts (and emits `pinch` for reflow). Default true. */
+  pinch: boolean;
+  /** Double-tap toggles fit <-> `doubleTapScale` x in fixed layouts; delays `tap` by `doubleTapDelay`. Default true. */
+  doubleTapZoom: boolean;
+  /** ms to wait for a second tap. Default 220. */
+  doubleTapDelay: number;
+  /** Zoom (relative to fit) a double-tap goes to. Default 2.5. */
+  doubleTapScale: number;
+  /** A swipe turns when dragged further than this fraction of the width... Default 0.25. */
+  turnDistance: number;
+  /** ...or flung faster than this many px/ms. Default 0.35. */
+  turnVelocity: number;
+  /** Animate `next()`/`prev()` (and swipe release) with a slide. Page-turn swipes always settle with an ease unless reduced motion. Default 'none' for next()/prev(). */
+  turnAnimation: 'slide' | 'none';
+  /** Page turn / settle duration in ms (0 under reduced motion). Default 200. */
+  turnMs: number;
+  /** Highest pinch zoom relative to fit. Default 5. */
+  maxZoom: number;
+}
+
+export const DEFAULT_TOUCH: TouchOptions = {
+  swipe: true, pinch: true, doubleTapZoom: true, doubleTapDelay: 220, doubleTapScale: 2.5, turnDistance: 0.25, turnVelocity: 0.35, turnAnimation: 'none', turnMs: 200, maxZoom: 5,
+};
+
+// ---------------------------------------------------------------------------------------------
 // Events
 // ---------------------------------------------------------------------------------------------
 
@@ -412,6 +443,19 @@ export interface EngineEventMap {
   footnote: { html: string; rect: Rect; target?: Locator };
   /** A page/spread was clicked or tapped without selecting text (the shell uses it for tap zones and chrome toggling). */
   pointer: { x: number; y: number; zone: 'left' | 'right' | 'center'; button: number };
+  /**
+   * A tap (touch/pen) or click (mouse) on the page that no swipe, pinch, drag or text selection took part in.
+   * `x`/`y` are 0..1 of the render target (viewport). `hit` says what was under the finger so the UI can run tap zones
+   * only for `'page'`: links, footnotes and highlights keep their own behaviour (the engine already ran it, or emits
+   * `link` / `footnote` / `decorationclick`). With `touch.doubleTapZoom` on (fixed layouts), a `'page'` tap is held back
+   * `touch.doubleTapDelay` ms to see whether a second tap follows (that zooms instead and emits no `tap`).
+   */
+  tap: { x: number; y: number; px: number; py: number; hit: 'page' | 'link' | 'annotation' | 'form'; pointerType: 'touch' | 'pen' | 'mouse' };
+  /**
+   * A two-finger pinch. Fixed layouts zoom themselves (`handled: true`, see `presentationchange`). Reflow does not:
+   * `scale` is the cumulative ratio since `start`, so the UI can map it to font-size steps (`handled: false`).
+   */
+  pinch: { phase: 'start' | 'change' | 'end'; scale: number; x: number; y: number; handled: boolean };
   /** A drawn decoration (e.g. an annotation highlight) was clicked: show its popover. */
   decorationclick: { layer: DecorationLayer; id: string; rect: Rect };
   /** Non-fatal problem (a page failed to render, a section could not be parsed). */
@@ -487,6 +531,9 @@ export interface Engine {
 
   /** Fixed layouts: render a page thumbnail no wider than `maxWidth` px. Null if unsupported. */
   thumbnail?(page: number, maxWidth: number): Promise<Blob | ImageBitmap | null>;
+
+  /** Touch behaviour (swipe turns, pinch, double-tap zoom, tap delay). Merged into the engine's current values. */
+  setTouchOptions?(o: Partial<TouchOptions>): void;
 
   /** Fixed layouts: provide OCR words so scans get a synthetic text layer. */
   setOcrWords?(page: number, words: OcrWord[]): void;
