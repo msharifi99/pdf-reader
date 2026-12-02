@@ -4,7 +4,7 @@
 
 <script lang="ts">
   // Bottom sheet (DESIGN.md §4): detents, drag and fling, nested scroll hand-over, scrim, Back, focus trap.
-  import { tick, type Snippet } from 'svelte';
+  import { tick, untrack, type Snippet } from 'svelte';
   import { back, platform } from '../../platform';
   import { contextStack } from '../../commands';
   import { reducedMotion } from '../../design/motion';
@@ -102,7 +102,18 @@
     sheet?.getBoundingClientRect(); // flush, so the transition runs from here
     move(at(detent!), reducedMotion() ? 0 : 280, 'var(--ease-sheet)');
     sheet?.focus({ preventScroll: true });
+    placed = true;
   }
+
+  // `detent` set from outside while open ("More" expands a sheet to full): move there
+  let placed = false;
+  $effect(() => {
+    const d = detent;
+    if (!d || !detents.includes(d)) return;
+    untrack(() => {
+      if (placed && shown && !closing && !dragging && Math.abs(y - at(d)) > 1) move(at(d), reducedMotion() ? 0 : 240);
+    });
+  });
 
   function move(to: number, ms: number, e = 'var(--ease-sheet)') {
     ease = e;
@@ -116,6 +127,7 @@
     closing = true;
     cleanup();
     move(sheetH, ms, e);
+    placed = false;
     setTimeout(() => {
       shown = false;
       closing = false;
