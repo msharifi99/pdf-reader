@@ -3,7 +3,7 @@
  * fake in a plain browser (Playwright, `npm run dev` in Chromium). Both are typed as `CoreApi`,
  * which is derived from the generated bindings, so the fake cannot drift from Rust.
  */
-import type { BackGesture, Book, DownloadProgress, IndexControl, IndexProgress, Insets, OcrPage, ProgressMoved, SyncStatus, TtsEvent, TtsRemote, commands } from './bindings';
+import type { BackGesture, Book, DownloadProgress, IndexControl, IndexProgress, Insets, NetworkChanged, OcrPage, PowerChanged, ProgressMoved, SyncStatus, TtsEvent, TtsRemote, commands } from './bindings';
 
 export type CoreApi = typeof commands;
 
@@ -47,6 +47,10 @@ export interface CoreEvents {
   onTtsEvent(cb: (e: TtsEvent) => void): Promise<Unlisten>;
   /** Android native read-aloud: lock screen / notification / headset / audio focus / sleep timer changed playback (pause, resume, next, prev, stop). */
   onTtsRemote(cb: (r: TtsRemote) => void): Promise<Unlisten>;
+  /** Android: plugged in / unplugged (`core.androidPower()` has the current state). */
+  onPowerChanged(cb: (p: PowerChanged) => void): Promise<Unlisten>;
+  /** Android: the network became metered/unmetered (Quire Sync already reads it for `sync.wifiOnly`). */
+  onNetworkChanged(cb: (n: NetworkChanged) => void): Promise<Unlisten>;
 }
 
 /**
@@ -107,6 +111,8 @@ export const coreEvents: CoreEvents = {
   onBackGesture: (cb) => current().events.onBackGesture(cb),
   onTtsEvent: (cb) => current().events.onTtsEvent(cb),
   onTtsRemote: (cb) => current().events.onTtsRemote(cb),
+  onPowerChanged: (cb) => current().events.onPowerChanged(cb),
+  onNetworkChanged: (cb) => current().events.onNetworkChanged(cb),
 };
 
 /** Binary-body commands: `await raw.ocrPage({ bookId, page, width, height }, rgba)`. */
@@ -173,6 +179,8 @@ export async function initCore(): Promise<CoreRuntime> {
         onBackGesture: (cb) => events.backGesture.listen((e) => cb(e.payload)),
         onTtsEvent: (cb) => events.ttsEvent.listen((e) => cb(e.payload)),
         onTtsRemote: (cb) => events.ttsRemote.listen((e) => cb(e.payload)),
+        onPowerChanged: (cb) => events.powerChanged.listen((e) => cb(e.payload)),
+        onNetworkChanged: (cb) => events.networkChanged.listen((e) => cb(e.payload)),
       },
       raw: {
         // Raw body + `x-*` headers (see src-tauri/src/backend/raw.rs).

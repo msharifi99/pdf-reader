@@ -2,7 +2,7 @@
   // Data & backup (DESIGN.md §5.6): export every highlight as Markdown (share sheet), back up Quire to one file,
   // restore from one after a confirmation. Backup and restore are the desktop's core commands and pickers.
   import { Button, Dialog } from '../../../ui';
-  import { core } from '../../../core/core';
+  import { core, isTauri } from '../../../core/core';
   import { settings } from '../../../stores/settings.svelte';
   import { pickPath, reload, loadFolders } from '../../../library/library.svelte';
   import { reportError } from '../../../shell/errors.svelte';
@@ -20,6 +20,8 @@
     set value(v: boolean) { if (!v) confirm = null; },
   };
   const device = platform.form === 'tablet' ? 'tablet' : 'phone';
+  // On Android the system document picker hands over a name or a copy, not a path the user can type (desktop and the browser keep the path pickers).
+  const native = isTauri();
   const fileName = (p: string) => decodeURIComponent(p).split(/[\\/:]/).pop() ?? p;
 
   async function exportAll() {
@@ -40,12 +42,12 @@
   }
 
   async function backup() {
-    const dest = await pickPath('save', 'Save a Quire backup');
-    if (!dest) return;
+    const dest = native ? null : await pickPath('save', 'Save a Quire backup');
+    if (!native && !dest) return;
     busy = 'backup';
     try {
-      await core.backup(dest);
-      toast(`Saved “${fileName(dest)}”`);
+      const saved = native ? await core.androidBackup() : (await core.backup(dest!), fileName(dest!));
+      if (saved) toast(`Saved “${saved}”`);
     } catch (err) {
       reportError(err, 'Couldn’t save the backup.');
     } finally {
@@ -54,7 +56,7 @@
   }
 
   async function chooseRestore() {
-    confirm = await pickPath('open', 'Choose a Quire backup');
+    confirm = native ? ((await core.androidPickBackup())?.path ?? null) : await pickPath('open', 'Choose a Quire backup');
   }
   async function restore() {
     const src = confirm;

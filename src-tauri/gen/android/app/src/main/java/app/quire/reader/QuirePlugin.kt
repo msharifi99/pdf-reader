@@ -113,6 +113,7 @@ class QuirePlugin(private val activity: Activity) : Plugin(activity) {
     Tts.sink = { push(it) }
     webView.setBackgroundColor(savedBackground())
     watchNetwork()
+    watchPower()
     val content = activity.findViewById<android.view.View>(android.R.id.content)
     ViewCompat.setOnApplyWindowInsetsListener(content) { _, w ->
       val bars = w.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -146,6 +147,7 @@ class QuirePlugin(private val activity: Activity) : Plugin(activity) {
 
   private var hadNetwork = false
   private var lostNetwork = false
+  private var lastMetered: Boolean? = null
 
   private fun watchNetwork() {
     try {
@@ -159,6 +161,14 @@ class QuirePlugin(private val activity: Activity) : Plugin(activity) {
 
         override fun onLost(network: Network) {
           lostNetwork = true
+        }
+
+        override fun onCapabilitiesChanged(network: Network, caps: android.net.NetworkCapabilities) {
+          val metered = !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+          if (metered != lastMetered) {
+            lastMetered = metered
+            push(JSObject().put("kind", "net").put("metered", metered))
+          }
         }
       })
     } catch (e: Exception) {
@@ -439,6 +449,97 @@ class QuirePlugin(private val activity: Activity) : Plugin(activity) {
       val paths = JSArray()
       for (u in uris) copyUri(u, dir)?.let { paths.put(it.absolutePath) }
       invoke.resolve(JSObject().put("paths", paths))
+    }
+  }
+
+  // ---- charging state --------------------------------------------------------------------------------------------
+
+  private fun charging(): Boolean {
+    val i = activity.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    return (i?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0 // plugged in, even when full
+  }
+
+  private fun watchPower() {
+    val f = android.content.IntentFilter().also { it.addAction(Intent.ACTION_POWER_CONNECTED); it.addAction(Intent.ACTION_POWER_DISCONNECTED) }
+    activity.registerReceiver(object : android.content.BroadcastReceiver() {
+      override fun onReceive(c: android.content.Context, i: Intent) {
+        push(JSObject().put("kind", "power").put("charging", i.action == Intent.ACTION_POWER_CONNECTED))
+      }
+    }, f)
+  }
+
+  @Command fun power(invoke: Invoke) = invoke.resolve(JSObject().put("charging", charging()))
+
+  // ---- device name -------------------------------------------------------------------------------------------------
+
+  /** "Pixel 7", "Samsung SM-S918B": the model, with the maker in front unless the model already starts with it (or it is Google). */
+  @Command fun deviceName(invoke: Invoke) {
+    val maker = Build.MANUFACTURER.trim()
+    val model = Build.MODEL.trim()
+    val name = if (model.startsWith(maker, ignoreCase = true) || maker.equals("google", ignoreCase = true) || maker.isEmpty()) model
+      else maker.replaceFirstChar { it.uppercase() } + " " + model
+    invoke.resolve(JSObject().put("name", name))
+  }
+
+  // ---- backup / restore through the system document picker ---------------------------------------------------------
+
+  private fun displayName(uri: Uri): String? {
+    var n: String? = null
+    activity.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) n = it.getString(0) }
+    return n
+  }
+
+  /** "Save as": { uri, name } of the new document, nothing when cancelled. */
+  @Command fun pickSaveDocument(invoke: Invoke) {
+    val name = invoke.getArgs().getString("name")
+    val i = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, name)
+    startActivityForResult(invoke, i, "pickSaveResult")
+  }
+
+  @ActivityCallback fun pickSaveResult(invoke: Invoke, result: ActivityResult) {
+    val uri = result.data?.data
+    if (result.resultCode != Activity.RESULT_OK || uri == null) return invoke.resolve(JSObject())
+    invoke.resolve(JSObject().put("uri", uri.toString()).put("name", displayName(uri) ?: ""))
+  }
+
+  /** Write the app-private file `path` into the document `uri`. */
+  @Command fun writeToUri(invoke: Invoke) {
+    val a = invoke.getArgs()
+    pool.execute {
+      try {
+        val out = activity.contentResolver.openOutputStream(Uri.parse(a.getString("uri")), "wt") ?: throw java.io.IOException("can't write there")
+        out.use { o -> File(a.getString("path")).inputStream().use { it.copyTo(o) } }
+        invoke.resolve()
+      } catch (e: Exception) {
+        invoke.reject(e.toString())
+      }
+    }
+  }
+
+  /** "Open": the chosen document is copied to `dest` (a folder; emptied first): { path, name }, nothing when cancelled. */
+  @Command fun pickOpenDocument(invoke: Invoke) {
+    restoreDir = File(invoke.getArgs().getString("dest"))
+    val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+    startActivityForResult(invoke, i, "pickOpenResult")
+  }
+
+  @Volatile private var restoreDir: File? = null
+
+  @ActivityCallback fun pickOpenResult(invoke: Invoke, result: ActivityResult) {
+    val uri = result.data?.data
+    if (result.resultCode != Activity.RESULT_OK || uri == null) return invoke.resolve(JSObject())
+    pool.execute {
+      try {
+        val dir = restoreDir!!
+        dir.deleteRecursively()
+        dir.mkdirs()
+        val name = safeName(displayName(uri) ?: "backup.quire-backup")
+        val target = File(dir, name)
+        (activity.contentResolver.openInputStream(uri) ?: throw java.io.IOException("can't read that file")).use { i -> target.outputStream().use { i.copyTo(it) } }
+        invoke.resolve(JSObject().put("path", target.absolutePath).put("name", name))
+      } catch (e: Exception) {
+        invoke.reject(e.toString())
+      }
     }
   }
 

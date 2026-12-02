@@ -59,6 +59,10 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             android::android_orientation,
             android::android_share,
             android::android_tts_info,
+            android::android_backup,
+            android::android_pick_backup,
+            android::android_device_name,
+            android::android_power,
             android::android_tts_speak,
             android::android_tts_cancel,
             android::android_tts_pause,
@@ -136,7 +140,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             ocr::ocr_status,
             ocr::clear_ocr,
         ])
-        .events(collect_events![OpenFiles, window::MaxButtonHover, LibraryChanged, IngestProgress, BackupRestored, SettingsChanged, FlushRequest, IndexProgress, IndexControl, SyncStatus, ProgressMoved, DownloadProgress, android::BackPressed, android::VolumeKey, android::InsetsChanged, android::BackGesture, android::TtsEvent, android::TtsRemote])
+        .events(collect_events![OpenFiles, window::MaxButtonHover, LibraryChanged, IngestProgress, BackupRestored, SettingsChanged, FlushRequest, IndexProgress, IndexControl, SyncStatus, ProgressMoved, DownloadProgress, android::BackPressed, android::VolumeKey, android::InsetsChanged, android::BackGesture, android::TtsEvent, android::TtsRemote, android::PowerChanged, android::NetworkChanged])
 }
 
 pub fn export_bindings(builder: &Builder<tauri::Wry>) {

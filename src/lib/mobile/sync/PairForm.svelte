@@ -10,7 +10,7 @@
   import { useSearch } from '../../settings/search.svelte';
   import Field from '../settings/Field.svelte';
   import CodeInput from './CodeInput.svelte';
-  import { applyMobileDefaults, deviceModel } from './defaults';
+  import { applyMobileDefaults, deviceModel, nativeDeviceModel } from './defaults';
   import { host } from './status';
 
   const search = useSearch();
@@ -18,7 +18,10 @@
   // svelte-ignore state_referenced_locally (prefilled once)
   let server = $state(settings.value.mobile.lastServer || host(sync.status?.serverUrl));
   let code = $state('');
-  let name = $state(deviceModel() ?? (device === 'tablet' ? 'My tablet' : 'My phone'));
+  const guessed = deviceModel() ?? (device === 'tablet' ? 'My tablet' : 'My phone');
+  let name = $state(guessed);
+  // the native name replaces the user-agent guess unless the user already typed one
+  void nativeDeviceModel().then((m) => m && name === guessed && (name = m));
   let pairing = $state(false);
   let error = $state('');
 

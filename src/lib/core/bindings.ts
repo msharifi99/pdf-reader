@@ -66,6 +66,14 @@ export const commands = {
 	androidShare: (request: ShareRequest, options?: InvokeOptions) => __TAURI_INVOKE<null>("android_share", { request }, options),
 	/**  The speech engine's voices, and whether read-aloud is available at all. */
 	androidTtsInfo: (options?: InvokeOptions) => __TAURI_INVOKE<TtsInfo>("android_tts_info", undefined, options),
+	/**  Back up to a file the user names with the system "Save as" picker. Returns its display name; None when cancelled. */
+	androidBackup: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("android_backup", undefined, options),
+	/**  Choose a backup with the system picker; it is copied into app storage so `restore(path)` can read it. None when cancelled. */
+	androidPickBackup: (options?: InvokeOptions) => __TAURI_INVOKE<PickedBackup | null>("android_pick_backup", undefined, options),
+	/**  "Pixel 7": the device's manufacturer and model, cleaned (the default Device name for pairing). */
+	androidDeviceName: (options?: InvokeOptions) => __TAURI_INVOKE<string>("android_device_name", undefined, options),
+	/**  Whether the device is charging now (changes arrive as `PowerChanged`). */
+	androidPower: (options?: InvokeOptions) => __TAURI_INVOKE<PowerChanged>("android_power", undefined, options),
 	/**  Queue an utterance for native read-aloud. The first one starts the foreground service and the media notification. */
 	androidTtsSpeak: (utterance: TtsUtterance, options?: InvokeOptions) => __TAURI_INVOKE<null>("android_tts_speak", { utterance }, options),
 	/**  Stop speaking, drop the queue and end the read-aloud session. */
@@ -203,7 +211,9 @@ export const events = {
 	insetsChanged: makeEvent<InsetsChanged, InsetsChanged>("insets-changed"),
 	libraryChanged: makeEvent<LibraryChanged, LibraryChanged>("library-changed"),
 	maxButtonHover: makeEvent<MaxButtonHover, MaxButtonHover>("max-button-hover"),
+	networkChanged: makeEvent<NetworkChanged, NetworkChanged>("network-changed"),
 	openFiles: makeEvent<OpenFiles, OpenFiles>("open-files"),
+	powerChanged: makeEvent<PowerChanged, PowerChanged>("power-changed"),
 	progressMoved: makeEvent<ProgressMoved, ProgressMoved>("progress-moved"),
 	settingsChanged: makeEvent<SettingsChanged, SettingsChanged>("settings-changed"),
 	syncStatus: makeEvent<SyncStatus, SyncStatus>("sync-status"),
@@ -457,6 +467,11 @@ export type MetadataPatch = {
 	user?: boolean,
 };
 
+/**  The default network became metered or unmetered (cellular, hotspot). Quire Sync reads it for `sync.wifiOnly`. */
+export type NetworkChanged = {
+	metered: boolean,
+};
+
 export type NewAnnotation = {
 	bookId: string,
 	type: AnnotationKind,
@@ -518,10 +533,21 @@ export type OrientationMode =
 /**  Keep the current orientation */
 "lock" | "portrait" | "landscape";
 
+/**  A backup file the user picked, already copied into app storage (hand `path` to `restore`). */
+export type PickedBackup = {
+	path: string,
+	name: string,
+};
+
 /**  A folder the user granted access to (Android tree URI) and a readable name for it. */
 export type PickedFolder = {
 	uri: string,
 	name: string,
+};
+
+/**  The device is (un)plugged. `android_power` reads the current state. */
+export type PowerChanged = {
+	charging: boolean,
 };
 
 export type Progress = {

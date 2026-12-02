@@ -96,6 +96,8 @@ pub struct Engine {
     downloads: Mutex<HashMap<String, Arc<AtomicBool>>>,
     /// Serializes sync rounds (the loop and `sync_blocking` in tests).
     round: Mutex<()>,
+    /// The network is metered (Android reports it): with `sync.wifiOnly` no book files move, metadata and covers still sync.
+    metered: AtomicBool,
 }
 
 pub fn sha256_file(path: &Path) -> std::io::Result<String> {
@@ -131,6 +133,7 @@ impl Engine {
             generation: AtomicU64::new(0),
             downloads: Mutex::new(HashMap::new()),
             round: Mutex::new(()),
+            metered: AtomicBool::new(false),
         }
     }
 
@@ -186,6 +189,28 @@ impl Engine {
         }
         if *s != before {
             (self.emit)(CoreEvent::SyncStatus(s.clone()));
+        }
+    }
+
+    /// Returns whether the state changed.
+    pub fn set_metered(&self, metered: bool) -> bool {
+        self.metered.swap(metered, Ordering::SeqCst) != metered
+    }
+
+    /// Automatic book downloads and uploads wait for an unmetered network when `sync.wifiOnly` is on (user-started downloads don't).
+    fn files_blocked(&self) -> bool {
+        self.metered.load(Ordering::SeqCst) && self.db.get_setting("sync.wifiOnly").ok().flatten().and_then(|v| v.as_bool()).unwrap_or(false)
+    }
+
+    /// `mobile.backgroundSync` (Android settings; the desktop never writes it): off = no timer, push or network-regain syncs.
+    pub fn background_ok(&self) -> bool {
+        self.db.get_setting("mobile").ok().flatten().and_then(|v| v.get("backgroundSync").and_then(|b| b.as_bool())).unwrap_or(true)
+    }
+
+    /// `sync_now` for triggers nobody asked for (network regained, server push): honours `background_ok`.
+    pub fn sync_auto(&self) {
+        if self.background_ok() {
+            self.sync_now();
         }
     }
 
@@ -381,7 +406,7 @@ impl Engine {
                     s.last_dirty = dirty;
                     s.soon.get_or_insert(Instant::now() + DEBOUNCE);
                 }
-                let due = s.now || s.soon.is_some_and(|t| Instant::now() >= t) || Instant::now() >= next_fallback;
+                let due = s.now || s.soon.is_some_and(|t| Instant::now() >= t) || (Instant::now() >= next_fallback && self.background_ok());
                 if due {
                     s.now = false;
                     s.soon = None;
@@ -413,7 +438,7 @@ impl Engine {
                 if me.generation.load(Ordering::SeqCst) != gen {
                     stop.store(true, Ordering::SeqCst);
                 }
-                me.sync_now();
+                me.sync_auto();
             });
             if started.elapsed() > Duration::from_secs(60) {
                 backoff = Duration::from_secs(5);
@@ -423,7 +448,7 @@ impl Engine {
                 std::thread::sleep(Duration::from_secs(60));
             } else {
                 // Reconnecting also means we may have missed pings.
-                self.sync_now();
+                self.sync_auto();
                 std::thread::sleep(backoff);
                 backoff = (backoff * 2).min(Duration::from_secs(300));
             }
@@ -456,7 +481,7 @@ impl Engine {
         };
         self.refresh_status(Some(("syncing", None)));
         let _ = self.queue_send_folders();
-        let r = self.exchange(&cl).and_then(|_| self.uploads(&cl)).and_then(|_| self.exchange(&cl)).and_then(|_| self.covers(&cl)).and_then(|_| self.downloads(&cl));
+        let r = self.exchange(&cl).and_then(|_| if self.files_blocked() { Ok(()) } else { self.uploads(&cl) }).and_then(|_| self.exchange(&cl)).and_then(|_| self.covers(&cl)).and_then(|_| if self.files_blocked() { Ok(()) } else { self.downloads(&cl) });
         match r {
             Ok(()) => {
                 self.db.tx(|t| local::set_state(t, "last_sync", Some(&now_ms().to_string())))?;

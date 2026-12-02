@@ -6,18 +6,28 @@
  * parse off-thread where they can (pdf.js worker, comic decode workers); lazy-loaded after boot.
  */
 import { core, coreEvents } from '../core/core';
+import { settings } from '../stores/settings.svelte';
 import { PauseGate, runIndexer } from './indexer';
 
 const START_DELAY_MS = 8000;
 const RECHECK_MS = 120_000;
 const SLICE_MS = 10;
 
-/** Paused while reading (core flag) or while the page is hidden. */
+const mobile = () => settings.value.mobile;
+/** Settings › Library: `mobile.indexing`, and `mobile.indexOnlyWhileCharging` (needs the native charging state). */
+const allowed = (charging: boolean) => mobile().indexing && (!mobile().indexOnlyWhileCharging || charging);
+
+/** Paused while reading (core flag), while the page is hidden, or when the settings say not now. */
 class AndroidGate extends PauseGate {
   private reading = false;
   private hidden = document.hidden;
+  private charging = false;
   override async start(): Promise<void> {
     await super.start();
+    await settings.ready;
+    this.charging = (await core.androidPower().catch(() => ({ charging: true }))).charging;
+    await coreEvents.onPowerChanged((p) => ((this.charging = p.charging), this.apply()));
+    await coreEvents.onSettingsChanged((k) => k === 'mobile' && this.apply());
     this.reading = this.paused;
     this.apply();
     document.addEventListener('visibilitychange', () => {
@@ -30,7 +40,7 @@ class AndroidGate extends PauseGate {
     this.apply();
   }
   private apply() {
-    super.set(this.reading || this.hidden);
+    super.set(this.reading || this.hidden || !allowed(this.charging));
   }
 }
 
@@ -51,7 +61,7 @@ async function loop() {
   await gate.start();
   let wake: (() => void) | null = null;
   await coreEvents.onLibraryChanged(() => setTimeout(() => wake?.(), 3000));
-  await coreEvents.onSettingsChanged((k) => k === 'indexing.enabled' && wake?.());
+  await coreEvents.onSettingsChanged((k) => k === 'mobile' && wake?.());
   let sliceStart = performance.now();
   const yieldNow = async () => {
     if (performance.now() - sliceStart < SLICE_MS) return;
@@ -59,7 +69,7 @@ async function loop() {
     sliceStart = performance.now();
   };
   for (;;) {
-    if ((await core.getSetting('indexing.enabled').catch(() => null)) !== false) {
+    if (mobile().indexing) {
       await runIndexer({ gate, yieldNow, throttleMs: 150, betweenMs: 1500, batch: 5 });
     }
     await new Promise<void>((r) => {

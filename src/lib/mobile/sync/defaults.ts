@@ -3,7 +3,7 @@
  * desktop's (download everything, no limit); a phone or tablet starts with DESIGN.md §5.7's instead. They are
  * written before the first sync (pairing) and whenever Sync opens on a device that has none yet.
  */
-import { core } from '../../core/core';
+import { core, isTauri } from '../../core/core';
 
 export const SYNC_DEFAULTS = {
   'sync.downloadEverything': false,
@@ -27,6 +27,11 @@ export async function applyMobileDefaults(): Promise<Record<SyncKey, boolean | n
     }
   }
   return out;
+}
+
+/** The native Build.MANUFACTURER/MODEL name on Android, else the user agent's (null when neither has one). */
+export async function nativeDeviceModel(): Promise<string | null> {
+  return (isTauri() ? await core.androidDeviceName().catch(() => null) : null) || deviceModel();
 }
 
 /** "Pixel 8" from the WebView's user agent (Build.MODEL); null when it isn't there. */

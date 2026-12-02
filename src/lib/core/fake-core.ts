@@ -1,5 +1,5 @@
 /** In-memory backend for Playwright and browser dev. Typed against `CoreApi`: a missing command fails `tsc`. */
-import type { Annotation, BackGesture, Book, BookIndex, Chunk, Collection, DownloadProgress, Format, IndexControl, IndexProgress, Insets, Json, OcrPage, OcrWordN, Progress, ProgressMoved, SyncStatus, TextHit, TtsEvent, TtsRemote } from './bindings';
+import type { Annotation, BackGesture, Book, BookIndex, Chunk, Collection, DownloadProgress, Format, IndexControl, IndexProgress, Insets, Json, NetworkChanged, OcrPage, OcrWordN, PowerChanged, Progress, ProgressMoved, SyncStatus, TextHit, TtsEvent, TtsRemote } from './bindings';
 import type { CoreApi, CoreEvents, CoreRuntime, RawApi, Unlisten } from './core';
 
 type Listener<T> = Set<(v: T) => void>;
@@ -66,6 +66,10 @@ export function createFakeRuntime(): CoreRuntime {
   const backGesture: Listener<BackGesture> = new Set();
   const ttsEvent: Listener<TtsEvent> = new Set();
   const ttsRemote: Listener<TtsRemote> = new Set();
+  const powerChanged: Listener<PowerChanged> = new Set();
+  const networkChanged: Listener<NetworkChanged> = new Set();
+  let charging = false;
+  let fakeBackup: { name: string; path: string } | null = null;
   /** Every native Android command the UI called, in order (haptics, system bars, share, orientation...). */
   const native: { cmd: string; args: unknown }[] = [];
   const rec = (cmd: string, args?: unknown) => (native.push({ cmd, args }), null);
@@ -301,6 +305,15 @@ export function createFakeRuntime(): CoreRuntime {
     androidOrientation: async (mode) => rec('orientation', { mode }),
     androidShare: async (request) => rec('share', request),
     // No native speech engine in a browser: the speech controller keeps using the browser's speechSynthesis.
+    // A browser has no document picker: tests plant the answer with `setNextBackupPick`; `androidBackup` records the call.
+    androidBackup: async () => (rec('backup'), 'Quire backup.quire-backup'),
+    androidPickBackup: async () => {
+      const p = fakeBackup;
+      fakeBackup = null;
+      return p;
+    },
+    androidDeviceName: async () => 'Pixel 7',
+    androidPower: async () => ({ charging }),
     androidTtsInfo: async () => ({ available: false, voices: [] }),
     androidTtsSpeak: async (u) => rec('ttsSpeak', u),
     androidTtsCancel: async () => rec('ttsCancel'),
@@ -595,6 +608,8 @@ export function createFakeRuntime(): CoreRuntime {
     onBackGesture: (cb) => sub(backGesture, cb),
     onTtsEvent: (cb) => sub(ttsEvent, cb),
     onTtsRemote: (cb) => sub(ttsRemote, cb),
+    onPowerChanged: (cb) => sub(powerChanged, cb),
+    onNetworkChanged: (cb) => sub(networkChanged, cb),
   };
 
   const raw: RawApi = {
@@ -619,6 +634,11 @@ export function createFakeRuntime(): CoreRuntime {
     /** Native read-aloud events (core.onTtsEvent / onTtsRemote). */
     emitTts: (e: Partial<TtsEvent> & { event: string; id: string }) => ttsEvent.forEach((cb) => cb({ start: 0, end: 0, error: '', ...e })),
     emitTtsRemote: (action: string, reason: string | null = null) => ttsRemote.forEach((cb) => cb({ action, reason })),
+    /** Charging state (`core.androidPower()` / `onPowerChanged`) and metered network (`onNetworkChanged`). */
+    emitPower: (c: boolean) => ((charging = c), powerChanged.forEach((cb) => cb({ charging: c }))),
+    emitNetwork: (metered: boolean) => networkChanged.forEach((cb) => cb({ metered })),
+    /** The next `androidPickBackup()` resolves to this (null = the user cancelled). */
+    setNextBackupPick: (p: { name: string; path: string } | null) => void (fakeBackup = p),
     /** The native Android commands the UI called so far (haptic, systemBars, immersive, orientation, share, backIntercept, tts*). */
     nativeCalls: () => native.slice(),
     clearNativeCalls: () => void (native.length = 0),

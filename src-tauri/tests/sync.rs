@@ -242,3 +242,29 @@ fn send_to_library_folders_keep_offline_collections_and_the_downloads_report() {
     assert!(row("PC").contains("2 books"), "{}", row("PC"));
     assert!(row("Laptop").contains("1 book ·"), "{}", row("Laptop"));
 }
+
+#[test]
+fn wifi_only_holds_book_files_on_a_metered_network_and_background_sync_off_stops_automatic_syncs() {
+    let s = server();
+    let a = device(&s, "PC");
+    let b = device(&s, "Phone");
+    let files = tempfile::tempdir().unwrap();
+    let book = a.core.db.register(&pdf(files.path(), "dune.pdf", "dune"), true).unwrap().unwrap().book;
+    a.core.sync.add_to_library(&book.id).unwrap();
+    a.sync();
+
+    // Metered + wifiOnly: B learns of the book (metadata) but doesn't download it.
+    b.core.db.set_setting("sync.wifiOnly", &json!(true)).unwrap();
+    assert!(b.core.sync.set_metered(true));
+    b.sync();
+    let listed = b.core.db.list_books(&ListQuery::default()).unwrap();
+    assert_eq!((listed.len(), listed[0].download_state.as_str()), (1, "none"), "{listed:?}");
+    // Unmetered: the next round downloads it.
+    assert!(b.core.sync.set_metered(false));
+    b.sync();
+    assert_eq!(b.core.db.list_books(&ListQuery::default()).unwrap()[0].download_state, "downloaded");
+
+    assert!(b.core.sync.background_ok());
+    b.core.db.set_setting("mobile", &json!({ "backgroundSync": false })).unwrap();
+    assert!(!b.core.sync.background_ok());
+}

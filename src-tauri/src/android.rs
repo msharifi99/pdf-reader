@@ -178,6 +178,25 @@ pub struct ShareRequest {
     pub filename: Option<String>,
 }
 
+/// The device is (un)plugged. `android_power` reads the current state.
+#[derive(Serialize, Deserialize, Debug, Clone, Default, specta::Type, Event)]
+pub struct PowerChanged {
+    pub charging: bool,
+}
+
+/// The default network became metered or unmetered (cellular, hotspot). Quire Sync reads it for `sync.wifiOnly`.
+#[derive(Serialize, Deserialize, Debug, Clone, Default, specta::Type, Event)]
+pub struct NetworkChanged {
+    pub metered: bool,
+}
+
+/// A backup file the user picked, already copied into app storage (hand `path` to `restore`).
+#[derive(Serialize, Deserialize, Debug, Clone, specta::Type)]
+pub struct PickedBackup {
+    pub path: String,
+    pub name: String,
+}
+
 /// A folder the user granted access to (Android tree URI) and a readable name for it.
 #[derive(Serialize, Deserialize, Debug, Clone, specta::Type)]
 pub struct PickedFolder {
@@ -340,6 +359,64 @@ native_cmd!(
     android_tts_sleep, "ttsSleep", minutes: Option<f64>; serde_json::json!({ "minutes": minutes })
 );
 
+/// Back up to a file the user names with the system "Save as" picker. Returns its display name; None when cancelled.
+#[tauri::command]
+#[specta::specta]
+pub async fn android_backup(app: AppHandle, core: State<'_, Arc<Core>>) -> Res<Option<String>> {
+    #[cfg(target_os = "android")]
+    return droid::backup(&app, &core).await;
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, core);
+        unsupported()
+    }
+}
+
+/// Choose a backup with the system picker; it is copied into app storage so `restore(path)` can read it. None when cancelled.
+#[tauri::command]
+#[specta::specta]
+pub async fn android_pick_backup(app: AppHandle, core: State<'_, Arc<Core>>) -> Res<Option<PickedBackup>> {
+    #[cfg(target_os = "android")]
+    return droid::pick_backup(&app, &core).await;
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, core);
+        unsupported()
+    }
+}
+
+/// "Pixel 7": the device's manufacturer and model, cleaned (the default Device name for pairing).
+#[tauri::command]
+#[specta::specta]
+pub async fn android_device_name(app: AppHandle) -> Res<String> {
+    #[cfg(target_os = "android")]
+    return droid::call::<Named>(&app, "deviceName", serde_json::json!({})).await.map(|n| n.name);
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        unsupported()
+    }
+}
+
+/// Whether the device is charging now (changes arrive as `PowerChanged`).
+#[tauri::command]
+#[specta::specta]
+pub async fn android_power(app: AppHandle) -> Res<PowerChanged> {
+    #[cfg(target_os = "android")]
+    return droid::call(&app, "power", serde_json::json!({})).await;
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        unsupported()
+    }
+}
+
+#[cfg(target_os = "android")]
+#[derive(Deserialize)]
+struct Named {
+    name: String,
+}
+
 /// The speech engine's voices, and whether read-aloud is available at all.
 #[tauri::command]
 #[specta::specta]
@@ -424,6 +501,51 @@ mod droid {
         let d = core.db.dir.join("books");
         let _ = std::fs::create_dir_all(&d);
         d
+    }
+
+    #[derive(Deserialize, Default)]
+    struct Picked {
+        uri: Option<String>,
+        path: Option<String>,
+        name: Option<String>,
+    }
+
+    /// Back up into a temp file in app storage, then copy it into the document the user created.
+    pub async fn backup(app: &AppHandle, core: &Arc<Core>) -> Res<Option<String>> {
+        let name = format!("Quire backup {}.quire-backup", chrono_day());
+        let picked: Picked = call(app, "pickSaveDocument", serde_json::json!({ "name": name })).await?;
+        let Some(uri) = picked.uri else { return Ok(None) };
+        let tmp = core.db.dir.join("export.quire-backup");
+        let c = core.clone();
+        let t = tmp.clone();
+        let r = tauri::async_runtime::spawn_blocking(move || c.db.backup(&t)).await.map_err(err)?;
+        let r = match r {
+            Ok(()) => call::<serde_json::Value>(app, "writeToUri", serde_json::json!({ "uri": uri, "path": tmp })).await.map(|_| ()),
+            Err(e) => Err(e),
+        };
+        let _ = std::fs::remove_file(&tmp);
+        r.map(|_| Some(picked.name.unwrap_or(name)))
+    }
+
+    pub async fn pick_backup(app: &AppHandle, core: &Arc<Core>) -> Res<Option<PickedBackup>> {
+        let dest = core.db.dir.join("restore-tmp");
+        let p: Picked = call(app, "pickOpenDocument", serde_json::json!({ "dest": dest })).await?;
+        Ok(p.path.map(|path| PickedBackup { path, name: p.name.unwrap_or_default() }))
+    }
+
+    /// yyyy-mm-dd (UTC) without a date crate.
+    fn chrono_day() -> String {
+        let days = (crate::backend::model::now_ms() / 86_400_000.0) as i64;
+        let z = days + 719_468;
+        let era = z.div_euclid(146_097);
+        let doe = z.rem_euclid(146_097);
+        let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        let mp = (5 * doy + 2) / 153;
+        let d = doy - (153 * mp + 2) / 5 + 1;
+        let m = if mp < 10 { mp + 3 } else { mp - 9 };
+        let y = yoe + era * 400 + i64::from(m <= 2);
+        format!("{y:04}-{m:02}-{d:02}")
     }
 
     #[derive(Deserialize)]
@@ -571,7 +693,17 @@ mod droid {
                 }
             }
             // sync when the network comes back (the in-process sync loop keeps its own timer while the process lives)
-            "network" => core.sync.sync_now(),
+            "network" => core.sync.sync_auto(),
+            "net" => {
+                let metered = ev.rest.get("metered").and_then(|m| m.as_bool()).unwrap_or(false);
+                if core.sync.set_metered(metered) && !metered {
+                    core.sync.sync_auto(); // downloads that waited for Wi-Fi
+                }
+                let _ = NetworkChanged { metered }.emit(app);
+            }
+            "power" => {
+                let _ = PowerChanged { charging: ev.rest.get("charging").and_then(|m| m.as_bool()).unwrap_or(false) }.emit(app);
+            }
             "resume" => {
                 core.sync.sync_now();
                 // folders are rescanned when the app comes back (no live watching), at most every 10 s
