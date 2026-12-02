@@ -13,7 +13,7 @@
  * On <html>: data-form, data-window, data-orientation, data-keyboard. CSS vars (src/lib/mobile/mobile.css):
  * --inset-top/right/bottom/left (aliases of the native --safe-*), --ime-bottom.
  */
-import type { Insets } from '../core/bindings';
+import type { HapticKind, Insets } from '../core/bindings';
 import { core, coreEvents, isTauri } from '../core/core';
 import { detectForm, type Form } from './form';
 import { installBack } from './back.svelte';
@@ -112,11 +112,12 @@ export function onVolumeKey(cb: (direction: 'up' | 'down') => void): () => void 
 
 /**
  * Haptic feedback (§2.10). Never on page turns, scrolling, opening sheets or plain taps.
- * shortcut: navigator.vibrate (needs the VIBRATE permission in the APK, otherwise silent); upgrade to a native
- * performHapticFeedback command so the system "Touch feedback" setting is respected. Call sites stay the same.
+ * Android: performHapticFeedback (core.androidHaptic), so the system "Touch feedback" setting is respected.
+ * Elsewhere (browser fake core): navigator.vibrate, where it works.
  */
-export type Haptic = 'longPress' | 'confirm' | 'tick' | 'textHandle' | 'reject';
-const patterns: Record<Haptic, number | number[]> = { longPress: 18, confirm: [10, 50, 14], tick: 5, textHandle: 4, reject: [16, 60, 16] };
+export type Haptic = 'longPress' | 'click' | 'confirm' | 'tick' | 'textHandle' | 'reject';
+const native: Record<Haptic, HapticKind> = { longPress: 'heavy', click: 'click', confirm: 'confirm', tick: 'tick', textHandle: 'handle', reject: 'reject' };
+const patterns: Record<Haptic, number | number[]> = { longPress: 18, click: 8, confirm: [10, 50, 14], tick: 5, textHandle: 4, reject: [16, 60, 16] };
 let lastTick = 0;
 export function haptic(kind: Haptic): void {
   if (platform.form === 'desktop') return;
@@ -125,6 +126,7 @@ export function haptic(kind: Haptic): void {
     if (now - lastTick < 80) return; // at most one tick per 80 ms
     lastTick = now;
   }
+  if (platform.android) return void core.androidHaptic(native[kind]).catch(() => {});
   try {
     navigator.vibrate?.(patterns[kind]);
   } catch {

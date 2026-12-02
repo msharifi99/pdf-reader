@@ -5,7 +5,7 @@
 <script lang="ts">
   // Bottom sheet (DESIGN.md §4): detents, drag and fling, nested scroll hand-over, scrim, Back, focus trap.
   import { tick, untrack, type Snippet } from 'svelte';
-  import { back, platform } from '../../platform';
+  import { back, holdSheetBars, platform } from '../../platform';
   import { contextStack } from '../../commands';
   import { reducedMotion } from '../../design/motion';
   import { drag } from './gestures';
@@ -73,6 +73,7 @@
   const touchAction = $derived(atTop ? (scrolledTop ? 'pan-x pan-down' : 'pan-x pan-y') : 'none');
 
   let unBack: (() => void) | null = null;
+  let unBars: (() => void) | null = null;
   let popCtx: (() => void) | null = null;
   let restoreFocus: HTMLElement | null = null;
 
@@ -93,7 +94,8 @@
     closing = false;
     detent = detent && detents.includes(detent) ? detent : detents[0];
     restoreFocus = document.activeElement as HTMLElement | null;
-    unBack = back.push(`sheet:${title ?? label ?? testid}`, () => close());
+    unBack = back.push(`sheet:${title ?? label ?? testid}`, () => close(), { gesture: predictive });
+    unBars = holdSheetBars(); // the navigation bar takes the sheet's surface
     popCtx = contextStack.push('dialog');
     await tick();
     measure();
@@ -139,10 +141,20 @@
   function cleanup() {
     unBack?.();
     unBack = null;
+    unBars?.();
+    unBars = null;
     popCtx?.();
     popCtx = null;
     if (restoreFocus?.isConnected) restoreFocus.focus({ preventScroll: true });
     restoreFocus = null;
+  }
+
+  // Predictive back (§3.5 #4): the sheet follows the gesture toward its edge, by up to 25 % of its height.
+  function predictive(phase: 'progress' | 'cancel', p: number) {
+    if (!shown || closing || dragging || !detent) return;
+    if (phase === 'cancel') return move(at(detent), reducedMotion() ? 0 : 160);
+    dur = 0;
+    y = at(detent) + p * 0.25 * visible(detent);
   }
 
   // ---- drag ----

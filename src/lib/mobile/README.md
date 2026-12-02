@@ -48,7 +48,7 @@ platform.insets      // { top, right, bottom, left, ime } px — in CSS use the 
 wide()               // tablet and not compact: rail, side panels, master-detail
 keepScreenOn(true)   // FLAG_KEEP_SCREEN_ON (reader, read-aloud)
 volumeKeys(true); const off = onVolumeKey((dir) => ...)   // 'up' | 'down', reader only
-haptic('longPress' | 'confirm' | 'tick' | 'textHandle' | 'reject')   // §2.10; tick is rate-limited to 1/80 ms
+haptic('longPress' | 'click' | 'confirm' | 'tick' | 'textHandle' | 'reject')   // §2.10; tick/textHandle at most 1/80 ms
 ```
 
 `<html>` attributes: `data-form`, `data-window`, `data-orientation`, `data-keyboard`. CSS vars: `--inset-top/right/
@@ -57,8 +57,13 @@ bottom/left` (aliases of the native `--safe-*`, `env()` off Android), `--ime-bot
 the bottom navigation takes: pad your scroll content's bottom by it. `--snackbar-reader-lift` (default 40px): the
 reader may set it on `<html>` to lift snackbars above its tool row.
 
-Haptics use `navigator.vibrate` today (shortcut, see the comment in `platform.svelte.ts`); call sites stay the same when
-a native `performHapticFeedback` command replaces it. `--font-scale` stays 1 (no native font-scale API yet).
+Haptics: on Android `core.androidHaptic` (performHapticFeedback; longPress→heavy, textHandle→handle, the rest by
+name), so the system "Touch feedback" setting applies; in the browser fake core `navigator.vibrate`.
+`--font-scale` stays 1 (no native font-scale API yet).
+
+System bars (`system.svelte.ts`): the shell calls `installSystemBars()`, which sends `core.androidSystemBars` on boot
+and on every theme change (built-in, custom, follow-system). `BottomSheet` calls `holdSheetBars()` while open so the
+3-button navigation bar takes the sheet's surface; call it yourself for any other surface that touches the bottom edge.
 
 ## Back (§3.5)
 
@@ -68,14 +73,20 @@ first ui popovers/menus/dialogs and shell overlays, then the most recently pushe
 
 ```ts
 const remove = back.push('selection', () => clearSelection()); // when the layer opens
+back.push('find', close, { gesture: (phase, p, edge) => ... });  // optional: animate predictive back ('progress' 0..1 | 'cancel')
 remove();                                                     // when it closed on its own (idempotent)
 back.handle();          // what an AppBar Back button does
 back.layers / back.depth / back.exits   // reactive, for tests (__QUIRE_MOBILE__.back)
 ```
 
 `BottomSheet`, `SidePanel`, `ActionSheet`, pushed screens and the reader register themselves. Push your own layers
-for text selection, find bar, selection mode, a search field with text. The native side only sends "back pressed",
-so predictive-back progress animations are not wired (no progress events yet).
+for text selection, find bar, selection mode, a search field with text.
+
+Predictive back: `coreEvents.onBackGesture` progress goes to the top layer's `gesture` handler (sheets and side
+panels slide toward their edge, pushed screens peek 32 dp right, the reader scales toward 0.92); the commit still
+arrives as a back press and goes through `back.handle()`. While a ui popover/dialog or shell overlay is open, no
+layer animates. `core.androidBackIntercept` is on only while something can take Back (a layer, an overlay, a
+non-Library tab via `setRoot(fn, active)`), so on the Library root the system plays its back-to-home animation.
 
 ## Navigation (`nav.svelte.ts`)
 

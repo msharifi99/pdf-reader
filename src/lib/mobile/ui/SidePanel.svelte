@@ -29,10 +29,19 @@
     onclose?.();
   }
 
+  // Predictive back (§3.5 #4–5): slides toward its edge with the gesture (docked 24 dp, floating 25 % of its width)
+  let peek = $state(0);
+  let settling = $state(false);
+  function predictive(phase: 'progress' | 'cancel', p: number) {
+    settling = phase === 'cancel';
+    peek = phase === 'cancel' ? 0 : p;
+  }
+  const shift = $derived((side === 'right' ? 1 : -1) * peek * (isDocked ? 24 : 90));
+
   $effect(() => {
     if (!open) return;
-    const un = back.push(`panel:${title}`, () => close());
-    return un;
+    peek = 0;
+    return back.push(`panel:${title}`, () => close(), { gesture: predictive });
   });
   // a floating sheet is modal for the keymap; a docked panel is part of the page
   $effect(() => {
@@ -51,13 +60,13 @@
 
 {#if open}
   {#if isDocked}
-    <aside class="panel docked {side}" aria-label={title} data-testid={testid} data-docked="" transition:slide={{ side }}>
+    <aside class="panel docked {side}" class:settling style:translate="{shift}px 0" aria-label={title} data-testid={testid} data-docked="" transition:slide={{ side }}>
       {@render panel()}
     </aside>
   {:else}
     <div class="layer">
       <div class="scrim" onclick={() => close()} aria-hidden="true" transition:fade></div>
-      <div class="panel floating {side}" role="dialog" aria-modal="true" aria-label={title} data-testid={testid} transition:slide={{ side }}>
+      <div class="panel floating {side}" class:settling style:translate="{shift}px 0" role="dialog" aria-modal="true" aria-label={title} data-testid={testid} transition:slide={{ side }}>
         {@render panel()}
       </div>
     </div>
@@ -75,6 +84,7 @@
     color: var(--text);
   }
   .docked { flex: none; height: 100%; }
+  .settling { transition: translate 160ms var(--ease-out); }
   .docked.right { border-left: 1px solid var(--border); }
   .docked.left { border-right: 1px solid var(--border); }
   .layer { position: fixed; inset: 0; z-index: var(--z-modal); }

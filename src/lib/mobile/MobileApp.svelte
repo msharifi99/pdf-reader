@@ -6,7 +6,7 @@
   import './mobile.css';
   import { onMount, untrack, type Component } from 'svelte';
   import { cubicInOut } from 'svelte/easing';
-  import { installPlatform, platform, back, wide } from '../platform';
+  import { haptic, installPlatform, installSystemBars, platform, back, wide } from '../platform';
   import { core, coreMode } from '../core/core';
   import { commands, contextStack, defineCommand, keymap } from '../commands';
   import { engineKindFor } from '../engines/sniff';
@@ -20,7 +20,7 @@
   import { reportError } from '../shell/errors.svelte';
   import { installSync, sync, takeSettingsSection } from '../sync/sync.svelte';
   import { reducedMotion } from '../design/motion';
-  import { adaptToLayout, nav, openSettings, openSync, pushScreen, rootBack, setTab, type Tab } from './nav.svelte';
+  import { adaptToLayout, nav, openSettings, openSync, peekFor, pushScreen, READER, rootBack, setTab, type Tab } from './nav.svelte';
   import { BottomNav, NavRail, type RailItem } from './ui';
   import LibraryScreen from './library/LibraryScreen.svelte';
 
@@ -76,7 +76,7 @@
   // the reader is a back layer: Back closes the book (§3.5 #8)
   $effect(() => {
     if (!reading) return;
-    return untrack(() => back.push('reader', () => closeBook()));
+    return untrack(() => back.push('reader', () => closeBook(), { gesture: peekFor(READER) }));
   });
 
   // Settings moves between pushed screen and rail destination when the layout flips
@@ -122,6 +122,7 @@
     const offs: (() => void)[] = [];
     void core.appVersion().then((v) => (app.version = v), () => {});
     offs.push(installThemeManager());
+    offs.push(installSystemBars()); // window background + bar icons per theme, nav bar under open sheets
     offs.push(registerGlobalCommands());
     // mobile versions of the shell commands (registered after, so they replace the desktop ones)
     offs.push(
@@ -135,7 +136,7 @@
     );
     offs.push(installDragDrop()); // also "open with" / share intents while running (onOpenFiles)
     offs.push(commands.onError((err, cmd) => reportError(err, cmd ? `Couldn’t ${cmd.title.toLowerCase()}.` : undefined)));
-    back.setRoot(rootBack);
+    back.setRoot(rootBack, () => nav.tab !== 'library');
     offs.push(() => back.setRoot(null));
 
     const onError = (e: ErrorEvent) => void (/ResizeObserver loop/.test(e.message) || reportError(e.error ?? e.message));
@@ -157,10 +158,22 @@
     if (coreMode() === 'fake') {
       const g = globalThis as Record<string, unknown>;
       g.__QUIRE__ = { commands, keymap, settings, app, contextStack, openDocument, closeBook };
-      g.__QUIRE_MOBILE__ = { platform, back, nav, setTab, openSettings, openSync };
+      g.__QUIRE_MOBILE__ = { platform, back, nav, setTab, openSettings, openSync, haptic };
       if (new URLSearchParams(location.search).has('primitives')) pushScreen('primitives', () => import('./ui/Gallery.svelte'));
     }
     return () => offs.forEach((f) => f());
+  });
+
+  // Predictive back (§3.5): a pushed screen peeks 32 dp right and lets what's under it show; the reader shrinks to 0.92
+  // with rounded corners over the library. Cancel springs back; a commit closes from where the finger left it.
+  const peekOf = (key: number) => (nav.peek.key === key ? nav.peek : { p: 0, settling: nav.peek.key === null });
+  const screenPeek = (p: number) => (p ? `transform:translateX(${32 * p}px);opacity:${1 - 0.3 * p}` : '');
+  const readerPeek = (p: number) => (p ? `transform:scale(${1 - 0.08 * p});border-radius:${24 * p}px;overflow:hidden` : '');
+  $effect(() => {
+    // the layer that was peeking closed (commit) or the peek ended: forget it
+    if (nav.peek.key === null) return;
+    const alive = nav.peek.key === READER ? reading : nav.screens.some((s) => s.key === nav.peek.key);
+    if (!alive) untrack(() => (nav.peek = { key: null, p: 0, settling: false }));
   });
 
   // screen push/pop: shared axis X, 32 dp + fade (§2.9)
@@ -194,13 +207,13 @@
   {/if}
 
   {#each nav.screens as s, i (s.key)}
-    <div class="screen" inert={reading || i < nav.screens.length - 1} data-screen={s.id} in:axis out:axis>
+    <div class="screen" class:settling={peekOf(s.key).settling} style={screenPeek(peekOf(s.key).p)} inert={reading || i < nav.screens.length - 1} data-screen={s.id} in:axis out:axis>
       {#await s.load() then m}<m.default {...s.props} />{/await}
     </div>
   {/each}
 
   {#if reading && app.book}
-    <div class="reader" data-testid="reader-layer">
+    <div class="reader" class:settling={peekOf(READER).settling} style={readerPeek(peekOf(READER).p)} data-testid="reader-layer">
       {#await loadReader() then m}<m.default bookId={app.book.id} />{/await}
     </div>
   {/if}
@@ -248,6 +261,7 @@
     background: var(--bg);
   }
   .wide .screen { left: calc(var(--rail-w) + var(--inset-left, 0px)); }
+  .settling { transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out), border-radius 160ms var(--ease-out); }
   .reader {
     position: absolute;
     inset: 0;

@@ -32,7 +32,15 @@ export const nav = $state({
   barScrolledAway: false,
   /** Phone: keep the bottom navigation hidden (selection mode). */
   hideBar: false,
+  /** Predictive back on a pushed screen (its key) or the reader (READER): progress 0..1 while the finger is down. */
+  peek: { key: null as number | null, p: 0, settling: false },
 });
+
+export const READER = -1;
+/** A gesture handler for back.push that drives `nav.peek` for this layer key. */
+export const peekFor = (key: number) => (phase: 'progress' | 'cancel', p: number) => {
+  nav.peek = phase === 'cancel' ? { key, p: 0, settling: true } : { key, p, settling: false };
+};
 
 const reselect = new Map<Tab, Set<() => void>>();
 const removers = new Map<number, () => void>();
@@ -56,7 +64,7 @@ export function onReselect(t: Tab, cb: () => void): () => void {
 export function pushScreen(id: string, load: Loader, props: Record<string, unknown> = {}): number {
   const entry: ScreenEntry = { key: ++seq, id, load, props };
   nav.screens.push(entry);
-  removers.set(entry.key, back.push(`screen:${id}`, () => popScreen(entry.key)));
+  removers.set(entry.key, back.push(`screen:${id}`, () => popScreen(entry.key), { gesture: peekFor(entry.key) }));
   return entry.key;
 }
 

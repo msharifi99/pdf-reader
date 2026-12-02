@@ -13,25 +13,34 @@
  *   3. the shell's root handler (a non-Library tab switches to Library)
  *   4. nothing left: Android goes home (Esc does nothing)
  * Layers push in the order they open, so a sheet opened over the reader closes before the reader does.
+ *
+ * Predictive back (Android 13+): pass `{ gesture }` to animate while the finger is still down. It gets
+ * ('progress', 0..1, edge) as the swipe moves and ('cancel', 0, edge) when the swipe is abandoned (restore). A commit
+ * then arrives as a normal back: `close` runs and should animate on from where the gesture left the layer.
+ * With nothing at all to close (Library, no layer), the system handles back itself (its back-to-home animation).
  */
 import { untrack } from 'svelte';
 import { core, coreEvents } from '../core/core';
-import { closeTopLayer } from '../shell/overlays.svelte';
+import { closeTopLayer, overlays } from '../shell/overlays.svelte';
+import type { BackGesture } from '../core/bindings';
 
+export type GestureHandler = (phase: 'progress' | 'cancel', progress: number, edge: 'left' | 'right') => void;
 interface Layer {
   id: string;
   close: () => void;
+  gesture?: GestureHandler;
 }
 
 // raw: layers are compared by identity (a deep $state would hand back proxies)
 let stack = $state.raw<Layer[]>([]);
 let root: (() => boolean) | null = null;
+let rootActive = $state<() => boolean>(() => false);
 const counters = $state({ exits: 0 });
 
 export const back = {
   /** Register an open layer. `close` must close it (back pressed); the returned function only unregisters it. */
-  push(id: string, close: () => void): () => void {
-    const layer: Layer = { id, close };
+  push(id: string, close: () => void, opts: { gesture?: GestureHandler } = {}): () => void {
+    const layer: Layer = { id, close, gesture: opts.gesture };
     // untracked: layers are pushed from effects, which must not come to depend on the stack
     untrack(() => (stack = [...stack, layer]));
     return () =>
@@ -50,9 +59,11 @@ export const back = {
     }
     return root?.() ?? false;
   },
-  /** The shell's last resort before leaving (tab → Library). Return true when it handled the back. */
-  setRoot(fn: (() => boolean) | null): void {
+  /** The shell's last resort before leaving (tab → Library). `fn` returns true when it handled the back;
+   *  `active` says (reactively) whether it would. */
+  setRoot(fn: (() => boolean) | null, active: () => boolean = () => false): void {
     root = fn;
+    rootActive = fn ? active : () => false;
   },
   /** Ids of the open layers, bottom first (reactive). */
   get layers(): readonly string[] {
@@ -74,13 +85,51 @@ export function systemBack(): void {
   void core.androidExitToHome().catch(() => {});
 }
 
+/** Predictive back: route the gesture to the layer a commit would close (not to light-dismiss popovers). */
+let target: Layer | null = null;
+export function onBackGesture(g: BackGesture): void {
+  const edge = g.edge === 'right' ? 'right' : 'left';
+  if (g.phase === 'start') target = domLayerOpen() || overlays.any ? null : (stack[stack.length - 1] ?? null);
+  else if (g.phase === 'progress') target?.gesture?.('progress', Math.max(0, Math.min(1, g.progress ?? 0)), edge);
+  else if (g.phase === 'cancel') {
+    target?.gesture?.('cancel', 0, edge);
+    target = null;
+  } else target = null; // commit: onBackPressed follows and closes it
+}
+
+const domLayerOpen = () =>
+  typeof document !== 'undefined' && !!document.querySelector('[popover]:popover-open:not([role=tooltip]), dialog[open]');
+
 /** Called by installPlatform. */
 export function installBack(): () => void {
-  let un: (() => void) | null = null;
+  const offs: (() => void)[] = [];
   let gone = false;
-  void coreEvents.onBackPressed(systemBack).then((u) => (gone ? u() : (un = u)));
+  const keep = (p: Promise<() => void>) => void p.then((u) => (gone ? u() : offs.push(u)));
+  keep(coreEvents.onBackPressed(systemBack));
+  keep(coreEvents.onBackGesture(onBackGesture));
+
+  // Intercept back only while something can take it; otherwise the system plays its back-to-home animation (§3.5 #11).
+  // Popovers and <dialog>s are not reactive: re-check after anything that can open one.
+  const dom = $state({ tick: 0 });
+  const bump = () => dom.tick++;
+  for (const ev of ['toggle', 'close', 'focusin', 'pointerup', 'keyup']) {
+    document.addEventListener(ev, bump, true);
+    offs.push(() => document.removeEventListener(ev, bump, true));
+  }
+  offs.push(
+    $effect.root(() => {
+      let last: boolean | null = null;
+      $effect(() => {
+        void dom.tick;
+        const on = stack.length > 0 || rootActive() || overlays.any || domLayerOpen();
+        if (on === last) return;
+        last = on;
+        void core.androidBackIntercept(on).catch(() => {});
+      });
+    }),
+  );
   return () => {
     gone = true;
-    un?.();
+    offs.forEach((f) => f());
   };
 }
