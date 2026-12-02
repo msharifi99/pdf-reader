@@ -20,7 +20,7 @@
 
   let { r, ctl }: { r: ReaderCtx; ctl: Annotator } = $props();
   const s = $derived(r.session);
-  const GAP = 8;
+  const GAP = 12;
   const CARET = 8;
   const H = 56;
 

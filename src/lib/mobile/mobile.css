@@ -58,3 +58,7 @@
 
 /* Touch devices scroll with overlay indicators: the desktop's classic ::-webkit-scrollbar (tokens.css) would show as a bar. */
 :root[data-form] ::-webkit-scrollbar { display: none; }
+
+/* Chrome is not text: a long-press on a nav label or tile must not start a selection. Content opts back in. */
+:root[data-form] body { -webkit-user-select: none; user-select: none; }
+:root[data-form] :is(input, textarea, [contenteditable]:not([contenteditable='false']), .textLayer, .textLayer *, .q-ocr, .q-ocr *) { -webkit-user-select: text; user-select: text; }

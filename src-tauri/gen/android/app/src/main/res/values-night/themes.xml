@@ -4,5 +4,8 @@
         <!-- The cold-start window colour (DESIGN 2.7); MainActivity swaps in the last theme background. -->
         <item name="android:windowBackground">#FF1B1C1F</item>
         <item name="android:windowSplashScreenBackground">#FF1B1C1F</item>
+        <!-- selection handles + caret follow the accent (colorControlActivated tints the text-select handles) -->
+        <item name="colorControlActivated">@color/quire_accent</item>
+        <item name="android:colorControlActivated">@color/quire_accent</item>
     </style>
 </resources>

@@ -53,7 +53,8 @@
     left: 6px;
     padding: 2px 5px;
     border-radius: var(--radius-xs);
-    background: rgb(0 0 0 / 0.55);
+    background: rgb(18 18 22 / 0.94);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.22);
     color: #fff;
     font-size: 9.5px;
     font-weight: 600;

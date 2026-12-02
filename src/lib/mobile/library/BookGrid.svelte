@@ -131,6 +131,7 @@
     display: flex;
     flex-direction: column;
     width: 100%;
+    min-width: 0;
     text-align: left;
     color: var(--text);
     -webkit-touch-callout: none;
@@ -139,6 +140,8 @@
   }
   .book:active { scale: 0.97; transition-duration: var(--dur-press); }
   .title {
+    width: 100%;
+    min-width: 0;
     max-width: 100%;
     margin-top: 8px;
     font-size: 13px;
@@ -149,7 +152,7 @@
     text-overflow: ellipsis;
   }
   .tablet .title { font-size: 14px; line-height: 20px; }
-  .meta { max-width: 100%; display: flex; align-items: center; gap: 8px; margin-top: 2px; font-size: var(--text-xs); line-height: 16px; color: var(--muted); }
+  .meta { width: 100%; min-width: 0; overflow: hidden; display: flex; align-items: center; gap: 8px; margin-top: 2px; font-size: var(--text-xs); line-height: 16px; color: var(--muted); }
   .meta .author { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .st { flex: none; display: inline-flex; align-items: center; gap: 4px; }
   .book :global(.done) { flex: none; color: var(--muted); }
