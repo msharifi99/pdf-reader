@@ -17,6 +17,7 @@ import type { ThemeSeed } from '../design/themes';
 import { defaultTypography } from '../design/fonts';
 import { core, coreEvents, type Unlisten } from '../core/core';
 import { onFlush } from '../core/flush';
+import { detectForm } from '../platform/form';
 
 export type PageTint = 'smart' | 'invert' | 'original';
 export type ComicMode = 'single' | 'double' | 'webtoon';
@@ -58,7 +59,72 @@ export interface Settings {
   library: { view: 'grid' | 'list'; sort: 'recent' | 'added' | 'title' | 'author' | 'progress'; reverse: boolean };
   /** reader conveniences (T8): progress line, sidebar, ruler, auto-scroll */
   reader: ReaderPrefs;
+  /** Android only (phone and tablet): docs/mobile/DESIGN.md §5.6. The desktop never reads it. */
+  mobile: MobilePrefs;
 }
+
+/** Android settings with no desktop counterpart. Defaults are DESIGN.md §5.6's bold values. */
+export interface MobilePrefs {
+  /** reader tap zones: back/next at the edges, the left/right half, top/bottom half, or every tap goes forward */
+  tapZones: 'edges' | 'halves' | 'topBottom' | 'forward';
+  /** swap the back and next sides */
+  mirrorTapZones: boolean;
+  pageTurn: 'slide' | 'fade' | 'none';
+  /** pinch changes the text size in reflowable books */
+  pinchText: boolean;
+  /** double-tap zooms fixed-layout pages */
+  doubleTapZoom: boolean;
+  /** volume keys turn pages while a book is open and read-aloud is off */
+  volumeKeys: boolean;
+  /** keep the screen on while reading: off, until 10 min without a touch, or always */
+  keepScreenOn: 'off' | '10min' | 'always';
+  /** keep the system status bar (clock, battery) while reading */
+  showStatusBar: boolean;
+  statusLeft: 'chapterLeft' | 'bookLeft' | 'chapter' | 'clock' | 'none';
+  statusRight: 'page' | 'percent' | 'pagesLeft' | 'none';
+  /** tablet: a two-page spread in landscape when the window is wide enough */
+  twoPagesLandscape: boolean;
+  comicDirection: 'ltr' | 'rtl';
+  openLastBook: boolean;
+  /** reader brightness 0..1, null = follow the system */
+  brightness: number | null;
+  /** read-aloud turns pages as it goes */
+  readAloudTurnPages: boolean;
+  /** the Wikipedia tab in lookups (only the selected words are sent, and only when the tab is opened) */
+  wikipedia: boolean;
+  showContinueReading: boolean;
+  /** full-text indexing in the background */
+  indexing: boolean;
+  indexOnlyWhileCharging: boolean;
+  /** WorkManager job (every 6 h, network required, battery not low) that syncs while Quire is closed */
+  backgroundSync: boolean;
+  /** the Quire Server address last typed, to prefill pairing */
+  lastServer: string;
+}
+
+export const MOBILE_DEFAULTS: Readonly<MobilePrefs> = Object.freeze({
+  tapZones: 'edges' as const,
+  mirrorTapZones: false,
+  pageTurn: 'slide' as const,
+  pinchText: true,
+  doubleTapZoom: true,
+  volumeKeys: false,
+  keepScreenOn: '10min' as const,
+  showStatusBar: false,
+  statusLeft: 'chapterLeft' as const,
+  statusRight: 'page' as const,
+  twoPagesLandscape: true,
+  comicDirection: 'ltr' as const,
+  openLastBook: false,
+  brightness: null,
+  readAloudTurnPages: true,
+  wikipedia: true,
+  showContinueReading: true,
+  indexing: true,
+  indexOnlyWhileCharging: false,
+  backgroundSync: true,
+  lastServer: '',
+});
 
 export interface ReaderPrefs {
   /** keep the 2px progress line visible while the chrome is hidden */
@@ -72,6 +138,23 @@ export interface ReaderPrefs {
   /** auto page-turn interval in paginated flows, s */
   autoTurnSeconds: number;
 }
+
+const FORM = (() => {
+  try {
+    return detectForm();
+  } catch {
+    return null; // no window (unit tests)
+  }
+})();
+
+/** Where Android's defaults differ from the desktop's (DESIGN.md §2.1 reading defaults, §5.6). */
+const FORM_DEFAULTS: Partial<Settings> = FORM
+  ? {
+      followSystem: true,
+      pageTint: 'smart',
+      typography: { ...defaultTypography, fontSize: FORM === 'phone' ? 17 : 20, paragraphSpacing: 0, textIndent: 1.4 },
+    }
+  : {};
 
 export const SETTINGS_DEFAULTS: Readonly<Settings> = Object.freeze({
   theme: 'dark',
@@ -92,6 +175,8 @@ export const SETTINGS_DEFAULTS: Readonly<Settings> = Object.freeze({
   keymap: null,
   library: { view: 'grid' as const, sort: 'recent' as const, reverse: false },
   reader: { progressLine: true, sidebarWidth: 300, sidebarTab: 'toc' as const, rulerHeight: 84, autoScrollSpeed: 40, autoTurnSeconds: 20 },
+  mobile: { ...MOBILE_DEFAULTS },
+  ...FORM_DEFAULTS,
 });
 
 export type SettingKey = keyof Settings;
