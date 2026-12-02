@@ -13,14 +13,16 @@
     /** A colour dot instead of an icon (highlight filters), e.g. 'var(--ink-yellow)'. */
     dot?: string;
     onclick?: (e: MouseEvent) => void;
+    /** Only the icon or dot shows; `label` stays the accessible name (colour filters). */
+    hideLabel?: boolean;
     testid?: string;
   }
-  let { label, count, icon, selected = false, removable = false, dot, onclick, testid }: Props = $props();
+  let { label, count, icon, selected = false, removable = false, dot, onclick, hideLabel = false, testid }: Props = $props();
 </script>
 
-<button class="chip" class:on={selected} aria-pressed={selected} data-testid={testid} {onclick}>
+<button class="chip" class:on={selected} class:bare={hideLabel} aria-pressed={selected} data-testid={testid} {onclick}>
   {#if dot}<span class="dot" style:background={dot}></span>{:else if icon}<Icon name={icon} size={16} />{/if}
-  <span>{label}</span>
+  <span class:sr-only={hideLabel}>{label}</span>
   {#if count !== undefined}<span class="n">{count}</span>{/if}
   {#if removable}<Icon name="close" size={14} />{/if}
 </button>
@@ -51,4 +53,5 @@
   .n { font-size: var(--text-xs); font-weight: 400; color: var(--muted); }
   .on .n { color: var(--text); opacity: 0.75; }
   .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .bare .dot { width: 14px; height: 14px; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--text) 18%, transparent); }
 </style>

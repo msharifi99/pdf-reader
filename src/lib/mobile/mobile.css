@@ -49,3 +49,9 @@
   text-transform: uppercase;
   color: var(--muted);
 }
+
+/* §2.2: switches are 52 × 32 on touch (the desktop Switch is 36 × 20); the thumb grows to 24 when on */
+:root[data-form] button.switch[role='switch'] { width: 52px; height: 32px; background: var(--track); }
+:root[data-form] button.switch[role='switch'] .thumb { top: 7px; left: 7px; width: 16px; height: 16px; }
+:root[data-form] button.switch[role='switch'][aria-checked='true'] { background: var(--accent); }
+:root[data-form] button.switch[role='switch'][aria-checked='true'] .thumb { translate: 22px 0; scale: 1.5; }
