@@ -14,6 +14,13 @@ val tauriProperties = Properties().apply {
     }
 }
 
+// Release signing: gen/android/keystore.properties (git-ignored) or QUIRE_KEYSTORE* env vars. See docs/mobile/BUILD.md.
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+fun signing(key: String, env: String): String? = keystoreProps.getProperty(key) ?: System.getenv(env)
+
 android {
     compileSdk = 36
     namespace = "app.quire.reader"
@@ -24,6 +31,15 @@ android {
         targetSdk = 35
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+    }
+    signingConfigs {
+        val store = signing("storeFile", "QUIRE_KEYSTORE")
+        if (store != null) create("release") {
+            storeFile = file(store)
+            storePassword = signing("storePassword", "QUIRE_KEYSTORE_PASSWORD")
+            keyAlias = signing("keyAlias", "QUIRE_KEY_ALIAS") ?: "quire"
+            keyPassword = signing("keyPassword", "QUIRE_KEY_PASSWORD") ?: storePassword
+        }
     }
     buildTypes {
         getByName("debug") {
@@ -42,6 +58,7 @@ android {
             optimization {
                enable = true
             }
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             proguardFiles(
                 *fileTree(".") {
                   include("**/*.pro")

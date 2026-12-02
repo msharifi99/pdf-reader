@@ -19,3 +19,9 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Quire: the Rust side looks these up by name over JNI / the Tauri plugin loader, so R8 must not rename or strip them.
+-keep class app.quire.reader.** { *; }
+-keep class app.tauri.** { *; }
+-keepclasseswithmembernames class * { native <methods>; }
+-keepattributes *Annotation*

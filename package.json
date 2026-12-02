@@ -11,6 +11,7 @@
     "tauri": "tauri",
     "android:dev": "tauri android dev",
     "android:build": "node scripts/android/build.mjs",
+    "android:release": "node scripts/android/build.mjs --release",
     "android:build:cli": "tauri android build --debug --apk --target aarch64 --target x86_64",
     "test": "vitest run",
     "e2e": "playwright test",

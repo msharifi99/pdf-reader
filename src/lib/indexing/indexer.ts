@@ -48,6 +48,8 @@ export interface IndexBookOptions {
   /** Pause after each batch sent to the core (keeps CPU and IPC calm). */
   throttleMs?: number;
   signal?: AbortSignal;
+  /** Called between chunks; await it to give the host time back (Android runs the indexer in the main webview). */
+  yieldNow?: () => Promise<void>;
 }
 
 /** Index one book. Resolves with the number of chunks stored; rejects (and stores nothing) on failure. */
@@ -86,6 +88,10 @@ export async function indexBook(book: Book, opts: IndexBookOptions = {}): Promis
       if (opts.gate?.paused) {
         clearTimeout(stall);
         await opts.gate.wait(ac.signal);
+      }
+      if (opts.yieldNow) {
+        clearTimeout(stall);
+        await opts.yieldNow();
       }
       touch();
       if (ac.signal.aborted) throw new Error('Indexing this book took too long.');

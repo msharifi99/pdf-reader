@@ -26,6 +26,8 @@ if (new URLSearchParams(location.search).has('gallery')) {
   installKeyboard();
   const { default: App } = await import('./App.svelte');
   mount(App, { target });
+  // Android: one webview, so the library indexer runs in it, lazily and only when idle.
+  if (/Android/i.test(navigator.userAgent) && '__TAURI_INTERNALS__' in window) void import('./lib/indexing/android').then((m) => m.startAndroidIndexer());
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => perfMark('webview-dcl'), { once: true });
   else perfMark('webview-dcl');
 }
