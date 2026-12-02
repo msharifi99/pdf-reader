@@ -79,6 +79,22 @@ pub enum CoreEvent {
 
 pub type Emitter = Arc<dyn Fn(CoreEvent) + Send + Sync>;
 
+/// Android only: a watched folder is a SAF tree URI (`content://...`) that the platform layer mirrors (copies) into
+/// `<data>/books/folders/<id>`; the normal folder scan then ingests that mirror.
+pub type TreeSync = Box<dyn Fn(&str, &Path) + Send + Sync>;
+pub type TreeRelease = Box<dyn Fn(&str) + Send + Sync>;
+
+pub struct TreeOps {
+    /// Copy supported files that are new or changed from the tree into the mirror dir (blocking).
+    pub sync: TreeSync,
+    /// Drop the persisted read permission for the tree.
+    pub release: TreeRelease,
+}
+
+pub fn is_tree_uri(s: &str) -> bool {
+    s.starts_with("content://")
+}
+
 pub struct Core {
     pub db: Db,
     pub emit: Emitter,
@@ -86,13 +102,14 @@ pub struct Core {
     /// The main window has a book open: the indexer stays paused.
     pub reading: AtomicBool,
     pub sync: Arc<sync::Engine>,
+    pub tree_ops: std::sync::OnceLock<TreeOps>,
 }
 
 impl Core {
     pub fn new(dir: &Path, emit: Emitter) -> Res<Core> {
         let db = Db::open(dir)?;
         let sync = Arc::new(sync::Engine::new(db.clone(), emit.clone()));
-        Ok(Core { db, emit, watching: Mutex::new(None), reading: AtomicBool::new(false), sync })
+        Ok(Core { db, emit, watching: Mutex::new(None), reading: AtomicBool::new(false), sync, tree_ops: Default::default() })
     }
 
     /// App launch: housekeeping, availability check and (re)scan + watch of all watched folders, off-thread.
@@ -109,7 +126,12 @@ impl Core {
     }
 
     fn roots(&self) -> Vec<PathBuf> {
-        self.db.list_watched_folders().unwrap_or_default().into_iter().map(PathBuf::from).collect()
+        self.db.list_watched_folders().unwrap_or_default().into_iter().filter(|r| !is_tree_uri(r)).map(PathBuf::from).collect()
+    }
+
+    /// Where the files of a tree folder are mirrored.
+    pub fn mirror_dir(&self, uri: &str) -> PathBuf {
+        self.db.dir.join("books").join("folders").join(&blake3::hash(uri.as_bytes()).to_hex()[..16])
     }
 
     /// Rebuild the OS watcher; optionally rescan every folder (blocking: call from a worker thread).
@@ -118,6 +140,14 @@ impl Core {
         *self.watching.lock().unwrap() = None;
         *self.watching.lock().unwrap() = Some(watcher::watch(&self.db, &self.emit, &roots)?);
         if rescan {
+            if let Some(ops) = self.tree_ops.get() {
+                for uri in self.db.list_watched_folders().unwrap_or_default().iter().filter(|r| is_tree_uri(r)) {
+                    let dir = self.mirror_dir(uri);
+                    let _ = std::fs::create_dir_all(&dir);
+                    (ops.sync)(uri, &dir);
+                    let _ = watcher::scan_folder(&self.db, &self.emit, &dir);
+                }
+            }
             for r in roots.iter().filter(|r| r.is_dir()) {
                 let _ = watcher::scan_folder(&self.db, &self.emit, r);
             }
@@ -134,6 +164,12 @@ impl Core {
     }
 
     pub fn add_watched_folder(self: &Arc<Self>, path: &str) -> Res<()> {
+        if is_tree_uri(path) {
+            self.db.add_watched_folder(path)?;
+            let me = self.clone();
+            std::thread::spawn(move || { let _ = me.restart_watching(true); });
+            return Ok(());
+        }
         let p = std::fs::canonicalize(path)?;
         if !p.is_dir() {
             return Err(Error::new(ErrorCode::Invalid, "That isn't a folder."));
@@ -146,6 +182,9 @@ impl Core {
 
     pub fn remove_watched_folder(self: &Arc<Self>, path: &str) -> Res<()> {
         self.db.remove_watched_folder(path)?;
+        if let (true, Some(ops)) = (is_tree_uri(path), self.tree_ops.get()) {
+            (ops.release)(path);
+        }
         let me = self.clone();
         std::thread::spawn(move || { let _ = me.restart_watching(false); });
         Ok(())

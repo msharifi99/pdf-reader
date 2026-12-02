@@ -1,20 +1,26 @@
 //! Multi-window: open a book in its own window, route files from a second launch, and save and
 //! restore the set of open windows. The bookkeeping lives in `session.rs`.
 
-use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
-use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
-use tauri_specta::Event;
+use tauri::{AppHandle, State, WebviewWindow};
 
 use crate::backend::error::{Error, ErrorCode, Res};
 use crate::backend::model::Json;
 use crate::backend::Core;
-use crate::protocol::AllowList;
-use crate::session::{self, Registry, Session, WinRec, MAIN, RESTORE_KEY, SESSION_KEY};
-use crate::window;
-use crate::OpenFiles;
+use crate::session::{Registry, MAIN};
+#[cfg(desktop)]
+use {
+    crate::protocol::AllowList,
+    crate::session::{self, Session, WinRec, RESTORE_KEY, SESSION_KEY},
+    crate::window,
+    crate::OpenFiles,
+    std::path::Path,
+    std::sync::atomic::Ordering,
+    tauri::{Manager, WebviewUrl, WebviewWindowBuilder},
+    tauri_specta::Event,
+};
 
 #[derive(Default)]
 pub struct SessionState {
@@ -26,6 +32,7 @@ pub struct SessionState {
 /// Window cascade offset in physical px.
 const CASCADE: i32 = 36;
 
+#[cfg(desktop)]
 /// Open `book_id` in a new reader window (`rec`: restore that window's label and bounds).
 /// If another window already shows the book, that window is focused instead (not when restoring).
 pub fn open_reader_window(app: &AppHandle, book_id: &str, locator: Option<&serde_json::Value>, rec: Option<&WinRec>) -> Res<String> {
@@ -79,6 +86,7 @@ pub fn open_reader_window(app: &AppHandle, book_id: &str, locator: Option<&serde
     Ok(label)
 }
 
+#[cfg(desktop)]
 /// Files from a second launch: the first goes to the most recently focused window, the rest each
 /// open in a new window. A book that another window already shows is focused instead.
 pub fn route_files(app: &AppHandle, paths: Vec<String>) {
@@ -109,6 +117,7 @@ pub fn route_files(app: &AppHandle, paths: Vec<String>) {
     }
 }
 
+#[cfg(desktop)]
 /// Persist the open windows. Idempotent: only the first call (main window closing) counts, so the
 /// window teardown that follows never overwrites it with an empty session.
 pub fn save_session(app: &AppHandle) {
@@ -131,6 +140,7 @@ pub fn save_session(app: &AppHandle) {
     }
 }
 
+#[cfg(desktop)]
 /// Close every other window so each saves its reading position, then the app exits with the last one.
 pub fn close_all_but(app: &AppHandle, keep: &str) {
     for (l, w) in app.webview_windows() {
@@ -140,6 +150,7 @@ pub fn close_all_but(app: &AppHandle, keep: &str) {
     }
 }
 
+#[cfg(desktop)]
 /// Launch: hand the main window its book and reopen the other windows. `launch` are the files the
 /// app was started with; the first belongs to the main window (it takes them itself).
 pub fn restore(app: &AppHandle, launch: Vec<String>) {
@@ -175,7 +186,13 @@ pub async fn open_book_window(app: AppHandle, core: State<'_, Arc<Core>>, book_i
     if !book.available {
         return Err(Error::not_found("that file"));
     }
-    open_reader_window(&app, &book_id, locator.as_ref().map(|j| &j.0), None)
+    #[cfg(desktop)]
+    return open_reader_window(&app, &book_id, locator.as_ref().map(|j| &j.0), None);
+    #[cfg(not(desktop))]
+    {
+        let _ = (app, locator);
+        Err(Error::new(ErrorCode::Unsupported, "Quire has a single window on this device."))
+    }
 }
 
 /// The window reports which book it shows (None: the library) for dedupe and session save.

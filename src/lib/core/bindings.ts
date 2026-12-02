@@ -25,6 +25,24 @@ export const commands = {
 	 *  snap-layout flyout over it. Pass width 0 to disable (e.g. while fullscreen).
 	 */
 	windowSetMaxbtnRect: (x: number, y: number, w: number, h: number, options?: InvokeOptions) => __TAURI_INVOKE<void>("window_set_maxbtn_rect", { x, y, w, h }, options),
+	/**
+	 *  System file picker (multi-select, every supported format): each chosen file is copied into app storage and added to
+	 *  the library. Returns the books (new or already known); empty when cancelled.
+	 */
+	androidImportFiles: (options?: InvokeOptions) => __TAURI_INVOKE<Book[]>("android_import_files", undefined, options),
+	/**
+	 *  Folder picker (persisted read access). The folder joins the watched folders (`list_watched_folders` lists its URI)
+	 *  and is imported now and rescanned whenever the app resumes. None when cancelled.
+	 */
+	androidPickFolder: (options?: InvokeOptions) => __TAURI_INVOKE<PickedFolder | null>("android_pick_folder", undefined, options),
+	/**  Current insets (also pushed as CSS variables, see `InsetsChanged`). */
+	androidInsets: (options?: InvokeOptions) => __TAURI_INVOKE<Insets>("android_insets", undefined, options),
+	/**  Keep the screen on (reading). Call with false to release. */
+	androidKeepScreenOn: (on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("android_keep_screen_on", { on }, options),
+	/**  Deliver the volume keys as `VolumeKey` events instead of changing the volume (reader page turns). */
+	androidVolumeKeys: (enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("android_volume_keys", { enabled }, options),
+	/**  Send the app to the background (what back does when nothing is left to close). The app keeps running. */
+	androidExitToHome: (options?: InvokeOptions) => __TAURI_INVOKE<null>("android_exit_to_home", undefined, options),
 	/**  The window's webview finished writing what it had pending. */
 	flushDone: (options?: InvokeOptions) => __TAURI_INVOKE<void>("flush_done", undefined, options),
 	/**  Open a book in its own window (or focus the window that already shows it). Returns the label. */
@@ -139,18 +157,21 @@ export const commands = {
 
 /** Events */
 export const events = {
+	backPressed: makeEvent<BackPressed, BackPressed>("back-pressed"),
 	backupRestored: makeEvent<BackupRestored, BackupRestored>("backup-restored"),
 	downloadProgress: makeEvent<DownloadProgress, DownloadProgress>("download-progress"),
 	flushRequest: makeEvent<FlushRequest, FlushRequest>("flush-request"),
 	indexControl: makeEvent<IndexControl, IndexControl>("index-control"),
 	indexProgress: makeEvent<IndexProgress, IndexProgress>("index-progress"),
 	ingestProgress: makeEvent<IngestProgress, IngestProgress>("ingest-progress"),
+	insetsChanged: makeEvent<InsetsChanged, InsetsChanged>("insets-changed"),
 	libraryChanged: makeEvent<LibraryChanged, LibraryChanged>("library-changed"),
 	maxButtonHover: makeEvent<MaxButtonHover, MaxButtonHover>("max-button-hover"),
 	openFiles: makeEvent<OpenFiles, OpenFiles>("open-files"),
 	progressMoved: makeEvent<ProgressMoved, ProgressMoved>("progress-moved"),
 	settingsChanged: makeEvent<SettingsChanged, SettingsChanged>("settings-changed"),
 	syncStatus: makeEvent<SyncStatus, SyncStatus>("sync-status"),
+	volumeKey: makeEvent<VolumeKey, VolumeKey>("volume-key"),
 };
 
 /* Types */
@@ -182,6 +203,12 @@ export type AnnotationWithBook = {
 	bookTitle: string,
 	bookAuthor: string,
 };
+
+/**
+ *  The hardware/gesture back button was pressed. The app never closes by itself: the frontend must handle it (close a
+ *  sheet, leave the reader...) and, when there is nothing left to close, call `android_exit_to_home`.
+ */
+export type BackPressed = boolean;
 
 /**  The database and covers were replaced by `restore`: reload everything. */
 export type BackupRestored = boolean;
@@ -320,6 +347,20 @@ export type IngestProgress = {
 	total: number,
 };
 
+/**
+ *  Window insets in CSS px: system bars + display cutout (`top/right/bottom/left`), and the on-screen keyboard height
+ *  (`ime`, 0 when hidden).
+ */
+export type Insets = {
+	top: number | null,
+	right: number | null,
+	bottom: number | null,
+	left: number | null,
+	ime: number | null,
+};
+
+export type InsetsChanged = Insets;
+
 /**  Arbitrary JSON (locators, anchors, settings). `unknown` on the TS side; callers cast. */
 export type Json = unknown;
 
@@ -406,6 +447,12 @@ export type OpenedDocument = {
 	created: boolean,
 };
 
+/**  A folder the user granted access to (Android tree URI) and a readable name for it. */
+export type PickedFolder = {
+	uri: string,
+	name: string,
+};
+
 export type Progress = {
 	bookId: string,
 	locator: Json,
@@ -457,6 +504,12 @@ export type TextHit = {
 	locator: Json,
 	/**  Snippet with `<mark>..</mark>` around matches; everything else is plain text. */
 	snippet: string,
+};
+
+/**  A volume key was pressed while `android_volume_keys(true)` is on (the system volume does not change). */
+export type VolumeKey = {
+	/**  "up" | "down" */
+	direction: string,
 };
 
 /* Tauri Specta runtime */

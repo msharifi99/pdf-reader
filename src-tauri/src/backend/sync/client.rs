@@ -206,30 +206,59 @@ impl Client {
 
 // ---- token storage --------------------------------------------------------------------------------
 
+#[cfg_attr(target_os = "android", allow(dead_code))]
 const SERVICE: &str = "app.quire.reader.sync";
 
 /// The Device token lives in the OS keychain (Windows Credential Manager, Secret Service on Linux), never in the
-/// database. `QUIRE_SYNC_TOKEN_FILE=1` keeps it in a file in the data folder instead (tests, headless runs).
+/// database. `QUIRE_SYNC_TOKEN_FILE=1` keeps it in a file in the data folder instead (tests, headless runs); Android has
+/// no keyring, so there it is always that file, in the app-private data dir.
 pub struct Tokens {
     file: Option<std::path::PathBuf>,
 }
 
+#[cfg(not(target_os = "android"))]
+mod keychain {
+    pub fn get(device: &str) -> Option<String> {
+        keyring::Entry::new(super::SERVICE, device).ok()?.get_password().ok()
+    }
+    pub fn set(device: &str, token: &str) -> Result<(), String> {
+        keyring::Entry::new(super::SERVICE, device).and_then(|e| e.set_password(token)).map_err(|e| e.to_string())
+    }
+    pub fn delete(device: &str) {
+        if let Ok(e) = keyring::Entry::new(super::SERVICE, device) {
+            let _ = e.delete_credential();
+        }
+    }
+}
+
+#[cfg(target_os = "android")]
+mod keychain {
+    pub fn get(_: &str) -> Option<String> {
+        None
+    }
+    pub fn set(_: &str, _: &str) -> Result<(), String> {
+        Err("no keychain on Android".into())
+    }
+    pub fn delete(_: &str) {}
+}
+
 impl Tokens {
     pub fn new(data_dir: &Path) -> Tokens {
-        Tokens { file: std::env::var_os("QUIRE_SYNC_TOKEN_FILE").map(|_| data_dir.join("sync-token")) }
+        let file = cfg!(target_os = "android") || std::env::var_os("QUIRE_SYNC_TOKEN_FILE").is_some();
+        Tokens { file: file.then(|| data_dir.join("sync-token")) }
     }
 
     pub fn get(&self, device: &str) -> Option<String> {
         match &self.file {
             Some(f) => std::fs::read_to_string(f).ok().filter(|t| !t.is_empty()),
-            None => keyring::Entry::new(SERVICE, device).ok()?.get_password().ok(),
+            None => keychain::get(device),
         }
     }
 
     pub fn set(&self, device: &str, token: &str) -> Result<(), String> {
         match &self.file {
             Some(f) => std::fs::write(f, token).map_err(|e| e.to_string()),
-            None => keyring::Entry::new(SERVICE, device).and_then(|e| e.set_password(token)).map_err(|e| e.to_string()),
+            None => keychain::set(device, token),
         }
     }
 
@@ -238,11 +267,7 @@ impl Tokens {
             Some(f) => {
                 let _ = std::fs::remove_file(f);
             }
-            None => {
-                if let Ok(e) = keyring::Entry::new(SERVICE, device) {
-                    let _ = e.delete_credential();
-                }
-            }
+            None => keychain::delete(device),
         }
     }
 }

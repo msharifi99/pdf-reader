@@ -353,6 +353,10 @@ pub async fn set_reading_active(core: C<'_>, active: bool) -> Res<()> {
 /// unaffected, and only when something needs indexing and the user isn't reading: a second renderer is ~10-40 MB.
 /// It never shows, never takes focus and has no taskbar button; it closes itself once the library is indexed
 /// (`indexer-main.ts`) and dies with the main window. Calls while one is already pending are ignored.
+#[cfg(not(desktop))]
+pub fn schedule_indexer(_: tauri::AppHandle, _: Arc<Core>, _: std::time::Duration) {} // no second webview on Android: library-wide search is off there for now
+
+#[cfg(desktop)]
 pub fn schedule_indexer(app: tauri::AppHandle, core: Arc<Core>, delay: std::time::Duration) {
     use std::sync::atomic::AtomicBool;
     use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};

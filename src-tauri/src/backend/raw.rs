@@ -16,9 +16,11 @@ fn header<'a>(r: &'a Request, k: &str) -> Option<&'a str> {
     r.headers().get(k)?.to_str().ok()
 }
 
-fn body<'a>(r: &'a Request) -> Res<&'a [u8]> {
+fn body<'a>(r: &'a Request) -> Res<std::borrow::Cow<'a, [u8]>> {
     match r.body() {
-        InvokeBody::Raw(b) => Ok(b),
+        InvokeBody::Raw(b) => Ok(b.into()),
+        // Android's IPC has no binary channel: the bytes arrive as a JSON array of numbers
+        InvokeBody::Json(serde_json::Value::Array(a)) => a.iter().map(|n| n.as_u64().and_then(|n| u8::try_from(n).ok())).collect::<Option<Vec<u8>>>().map(Into::into).ok_or_else(|| Error::invalid("Expected raw bytes.")),
         _ => Err(Error::invalid("Expected raw bytes.")),
     }
 }
@@ -34,7 +36,7 @@ pub async fn ocr_page(core: State<'_, Arc<Core>>, request: Request<'_>) -> Res<O
     let book = header(&request, "x-book-id").ok_or_else(|| Error::invalid("Missing x-book-id."))?.to_string();
     let lang = header(&request, "x-lang").filter(|l| !l.is_empty()).map(str::to_string);
     let (page, w, h) = (num(&request, "x-page")?, num(&request, "x-width")?, num(&request, "x-height")?);
-    let bytes = body(&request)?.to_vec();
+    let bytes = body(&request)?.into_owned();
     ocr::ocr_page(&core, &book, page, bytes, w, h, lang).await
 }
 
@@ -43,14 +45,14 @@ pub async fn ocr_page(core: State<'_, Arc<Core>>, request: Request<'_>) -> Res<O
 pub async fn save_cover_raw(core: State<'_, Arc<Core>>, request: Request<'_>) -> Res<Book> {
     let id = header(&request, "x-book-id").ok_or_else(|| Error::invalid("Missing x-book-id."))?.to_string();
     let bytes = body(&request)?;
-    super::commands::store_cover(&core, &id, bytes)
+    super::commands::store_cover(&core, &id, &bytes)
 }
 
 /// Body = the whole PDF, form values filled in. Header: `x-book-id`. Replaces the book's file on disk.
 #[tauri::command]
 pub async fn save_book_file(core: State<'_, Arc<Core>>, request: Request<'_>) -> Res<Book> {
     let id = header(&request, "x-book-id").ok_or_else(|| Error::invalid("Missing x-book-id."))?.to_string();
-    core.db.rewrite_book_file(&id, body(&request)?)
+    core.db.rewrite_book_file(&id, &body(&request)?)
 }
 
 /// The invoke handler: raw commands here, everything else through the specta-generated one.

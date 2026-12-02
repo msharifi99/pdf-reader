@@ -1,5 +1,5 @@
 /** In-memory backend for Playwright and browser dev. Typed against `CoreApi`: a missing command fails `tsc`. */
-import type { Annotation, Book, BookIndex, Chunk, Collection, DownloadProgress, Format, IndexControl, IndexProgress, Json, OcrPage, OcrWordN, Progress, ProgressMoved, SyncStatus, TextHit } from './bindings';
+import type { Annotation, Book, BookIndex, Chunk, Collection, DownloadProgress, Format, IndexControl, IndexProgress, Insets, Json, OcrPage, OcrWordN, Progress, ProgressMoved, SyncStatus, TextHit } from './bindings';
 import type { CoreApi, CoreEvents, CoreRuntime, RawApi, Unlisten } from './core';
 
 type Listener<T> = Set<(v: T) => void>;
@@ -60,6 +60,10 @@ export function createFakeRuntime(): CoreRuntime {
   const syncSt: Listener<SyncStatus> = new Set();
   const moved: Listener<ProgressMoved> = new Set();
   const downloads: Listener<DownloadProgress> = new Set();
+  const backPressed: Listener<void> = new Set();
+  const volumeKey: Listener<'up' | 'down'> = new Set();
+  const insetsChanged: Listener<Insets> = new Set();
+  let insets: Insets = { top: 0, right: 0, bottom: 0, left: 0, ime: 0 };
   // No server in the browser: pairing "works" so Settings › Sync can be looked at; nothing syncs.
   let syncStatus: SyncStatus = { state: 'off', serverUrl: null, lanUrl: null, deviceName: null, lastSync: null, message: null, pending: 0, via: null };
   const setSync = (s: Partial<SyncStatus>) => {
@@ -277,6 +281,13 @@ export function createFakeRuntime(): CoreRuntime {
     windowToggleFullscreen: async () => {},
     windowStartDrag: async () => {},
     windowSetMaxbtnRect: async () => {},
+    // Android bridge: a browser has no system file picker or insets; tests drive them through __QUIRE_FAKE__.
+    androidImportFiles: async () => [],
+    androidPickFolder: async () => null,
+    androidInsets: async () => insets,
+    androidKeepScreenOn: async () => null,
+    androidVolumeKeys: async () => null,
+    androidExitToHome: async () => null,
     // A browser has one window: the UI falls back to opening in place, so this is never called.
     openBookWindow: async () => 'reader-1',
     windowSetBook: async () => {},
@@ -558,6 +569,9 @@ export function createFakeRuntime(): CoreRuntime {
     onSyncStatus: (cb) => sub(syncSt, cb),
     onProgressMoved: (cb) => sub(moved, cb),
     onDownloadProgress: (cb) => sub(downloads, cb),
+    onBackPressed: (cb) => sub(backPressed, () => cb()),
+    onVolumeKey: (cb) => sub(volumeKey, cb),
+    onInsetsChanged: (cb) => sub(insetsChanged, cb),
   };
 
   const raw: RawApi = {
@@ -574,6 +588,10 @@ export function createFakeRuntime(): CoreRuntime {
   (globalThis as Record<string, unknown>).__QUIRE_FAKE__ = {
     emitOpenFiles: (paths: string[]) => openFiles.forEach((cb) => cb(paths)),
     emitMaxButtonHover: (h: boolean) => maxHover.forEach((cb) => cb(h)),
+    /** Android hardware back / volume keys / insets (mobile Playwright projects). */
+    emitBack: () => backPressed.forEach((cb) => cb()),
+    emitVolumeKey: (d: 'up' | 'down') => volumeKey.forEach((cb) => cb(d)),
+    setInsets: (i: Partial<Insets>) => ((insets = { ...insets, ...i }), insetsChanged.forEach((cb) => cb(insets))),
     /** The fake backend itself (tests read and write it directly). */
     api,
     /** The core asked this window to flush (it is closing). */

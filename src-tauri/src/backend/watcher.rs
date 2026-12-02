@@ -3,22 +3,32 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+#[cfg(desktop)]
 use std::sync::mpsc;
 use std::time::Duration;
 
+#[cfg(desktop)]
 use notify_debouncer_full::notify::RecursiveMode;
+#[cfg(desktop)]
 use notify_debouncer_full::{new_debouncer, DebounceEventResult, Debouncer, RecommendedCache};
 use walkdir::WalkDir;
 
 use super::db::{strip_verbatim, Db};
-use super::error::{Error, ErrorCode, Res};
+#[cfg(desktop)]
+use super::error::{Error, ErrorCode};
+use super::error::Res;
 use super::files::is_doc_ext;
 use super::{CoreEvent, Emitter};
 
+#[cfg(desktop)]
 type Debounce = Debouncer<notify_debouncer_full::notify::RecommendedWatcher, RecommendedCache>;
 
-/// Keeps the OS watcher alive; dropping it stops the worker thread too.
+/// Keeps the OS watcher alive; dropping it stops the worker thread too. (Android: no live watching, folders are
+/// rescanned on resume instead.)
+#[cfg(desktop)]
 pub struct Watching(#[allow(dead_code)] Debounce);
+#[cfg(not(desktop))]
+pub struct Watching;
 
 impl Db {
     /// path -> file_size for every available path (lets rescans skip unchanged files without hashing).
@@ -77,6 +87,7 @@ pub fn scan_folder(db: &Db, emit: &Emitter, root: &Path) -> Res<usize> {
     Ok(new)
 }
 
+#[cfg(desktop)]
 fn process_path(db: &Db, p: &Path, changed: &mut HashSet<String>) {
     if p.is_dir() {
         for e in WalkDir::new(p).into_iter().filter_map(|e| e.ok()).filter(|e| e.file_type().is_file() && is_doc_ext(e.path())) {
@@ -92,7 +103,13 @@ fn process_path(db: &Db, p: &Path, changed: &mut HashSet<String>) {
     }
 }
 
+#[cfg(not(desktop))]
+pub fn watch(_: &Db, _: &Emitter, _: &[PathBuf]) -> Res<Watching> {
+    Ok(Watching)
+}
+
 /// Start one debounced watcher over every folder in `roots` (missing folders are skipped).
+#[cfg(desktop)]
 pub fn watch(db: &Db, emit: &Emitter, roots: &[PathBuf]) -> Res<Watching> {
     let (tx, rx) = mpsc::channel::<DebounceEventResult>();
     let mut deb = new_debouncer(Duration::from_millis(600), None, move |res| { let _ = tx.send(res); })

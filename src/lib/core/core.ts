@@ -3,7 +3,7 @@
  * fake in a plain browser (Playwright, `npm run dev` in Chromium). Both are typed as `CoreApi`,
  * which is derived from the generated bindings, so the fake cannot drift from Rust.
  */
-import type { Book, DownloadProgress, IndexControl, IndexProgress, OcrPage, ProgressMoved, SyncStatus, commands } from './bindings';
+import type { Book, DownloadProgress, IndexControl, IndexProgress, Insets, OcrPage, ProgressMoved, SyncStatus, commands } from './bindings';
 
 export type CoreApi = typeof commands;
 
@@ -35,6 +35,12 @@ export interface CoreEvents {
   onProgressMoved(cb: (m: ProgressMoved) => void): Promise<Unlisten>;
   /** A Download's progress, then its end state (done, failed, cancelled). */
   onDownloadProgress(cb: (d: DownloadProgress) => void): Promise<Unlisten>;
+  /** Android: the back button/gesture was pressed. Handle it, or call `core.androidExitToHome()` when nothing is left to close. Never fires on desktop. */
+  onBackPressed(cb: () => void): Promise<Unlisten>;
+  /** Android: a volume key was pressed while `core.androidVolumeKeys(true)` is on. */
+  onVolumeKey(cb: (direction: 'up' | 'down') => void): Promise<Unlisten>;
+  /** Android: window insets changed (system bars, cutout, keyboard), in CSS px. The `--safe-*` / `--ime-bottom` CSS variables are updated too. */
+  onInsetsChanged(cb: (i: Insets) => void): Promise<Unlisten>;
 }
 
 /**
@@ -89,6 +95,9 @@ export const coreEvents: CoreEvents = {
   onSyncStatus: (cb) => current().events.onSyncStatus(cb),
   onProgressMoved: (cb) => current().events.onProgressMoved(cb),
   onDownloadProgress: (cb) => current().events.onDownloadProgress(cb),
+  onBackPressed: (cb) => current().events.onBackPressed(cb),
+  onVolumeKey: (cb) => current().events.onVolumeKey(cb),
+  onInsetsChanged: (cb) => current().events.onInsetsChanged(cb),
 };
 
 /** Binary-body commands: `await raw.ocrPage({ bookId, page, width, height }, rgba)`. */
@@ -149,6 +158,9 @@ export async function initCore(): Promise<CoreRuntime> {
         onSyncStatus: (cb) => events.syncStatus.listen((e) => cb(e.payload)),
         onProgressMoved: (cb) => events.progressMoved.listen((e) => cb(e.payload)),
         onDownloadProgress: (cb) => events.downloadProgress.listen((e) => cb(e.payload)),
+        onBackPressed: (cb) => events.backPressed.listen(() => cb()),
+        onVolumeKey: (cb) => events.volumeKey.listen((e) => cb(e.payload.direction as 'up' | 'down')),
+        onInsetsChanged: (cb) => events.insetsChanged.listen((e) => cb(e.payload)),
       },
       raw: {
         // Raw body + `x-*` headers (see src-tauri/src/backend/raw.rs).

@@ -10,7 +10,7 @@ use crate::window::{self, Backdrop};
 
 /// Files passed on the command line at first launch; drained by `take_launch_files`.
 #[derive(Default)]
-pub struct LaunchFiles(pub Mutex<Vec<String>>);
+pub struct LaunchFiles(pub Mutex<Vec<String>>, pub std::sync::atomic::AtomicBool);
 
 #[tauri::command]
 #[specta::specta]
@@ -31,6 +31,7 @@ pub fn perf_mark(name: String, at: f64) {
 #[tauri::command]
 #[specta::specta]
 pub fn take_launch_files(files: State<LaunchFiles>) -> Vec<String> {
+    files.1.store(true, std::sync::atomic::Ordering::SeqCst); // later intents are events, not launch files
     std::mem::take(&mut *files.0.lock().unwrap())
 }
 
@@ -51,7 +52,10 @@ pub fn window_backdrop(app: AppHandle) -> String {
 #[tauri::command]
 #[specta::specta]
 pub fn window_minimize(window: WebviewWindow) {
+    #[cfg(desktop)]
     let _ = window.minimize();
+    #[cfg(not(desktop))]
+    let _ = window;
 }
 
 #[tauri::command]
@@ -69,14 +73,22 @@ pub fn window_close(window: WebviewWindow) {
 #[tauri::command]
 #[specta::specta]
 pub fn window_toggle_fullscreen(window: WebviewWindow) {
-    let on = window.is_fullscreen().unwrap_or(false);
-    let _ = window.set_fullscreen(!on);
+    #[cfg(desktop)]
+    {
+        let on = window.is_fullscreen().unwrap_or(false);
+        let _ = window.set_fullscreen(!on);
+    }
+    #[cfg(not(desktop))]
+    let _ = window;
 }
 
 #[tauri::command]
 #[specta::specta]
 pub fn window_start_drag(window: WebviewWindow) {
+    #[cfg(desktop)]
     let _ = window.start_dragging();
+    #[cfg(not(desktop))]
+    let _ = window;
 }
 
 /// Report the HTML maximize button's rect (CSS px, viewport coords) so Windows 11 shows the

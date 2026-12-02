@@ -1,3 +1,7 @@
+// Desktop-only window/session/snap code is compiled out on Android; its helpers are then unused.
+#![cfg_attr(not(desktop), allow(dead_code))]
+
+pub mod android;
 pub mod backend;
 pub mod dictionary;
 mod commands;
@@ -42,6 +46,12 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::window_toggle_fullscreen,
             commands::window_start_drag,
             commands::window_set_maxbtn_rect,
+            android::android_import_files,
+            android::android_pick_folder,
+            android::android_insets,
+            android::android_keep_screen_on,
+            android::android_volume_keys,
+            android::android_exit_to_home,
             flush::flush_done,
             multiwin::open_book_window,
             multiwin::window_set_book,
@@ -113,7 +123,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             ocr::ocr_status,
             ocr::clear_ocr,
         ])
-        .events(collect_events![OpenFiles, window::MaxButtonHover, LibraryChanged, IngestProgress, BackupRestored, SettingsChanged, FlushRequest, IndexProgress, IndexControl, SyncStatus, ProgressMoved, DownloadProgress])
+        .events(collect_events![OpenFiles, window::MaxButtonHover, LibraryChanged, IngestProgress, BackupRestored, SettingsChanged, FlushRequest, IndexProgress, IndexControl, SyncStatus, ProgressMoved, DownloadProgress, android::BackPressed, android::VolumeKey, android::InsetsChanged])
 }
 
 pub fn export_bindings(builder: &Builder<tauri::Wry>) {
@@ -136,26 +146,33 @@ pub(crate) fn startup_log(what: &str) {
 }
 
 /// File arguments from an argv (skipping argv[0]).
+#[cfg_attr(not(desktop), allow(dead_code))]
 fn file_args(argv: &[String]) -> Vec<String> {
     argv.iter().skip(1).filter(|a| Path::new(a).is_file()).cloned().collect()
 }
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     startup_log("run");
     let builder = specta_builder();
-    #[cfg(debug_assertions)]
+    #[cfg(all(debug_assertions, desktop))]
     export_bindings(&builder);
 
     let launch: Vec<String> = file_args(&std::env::args().collect::<Vec<_>>());
 
-    tauri::Builder::default()
+    let builder_app = tauri::Builder::default();
+    #[cfg(desktop)]
+    let builder_app = builder_app
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             startup_log("second-instance");
             multiwin::route_files(app, file_args(&argv));
         }))
         // Only the main window uses the plugin: reader windows get fresh labels each run, so their
         // bounds are saved in the session instead.
-        .plugin(tauri_plugin_window_state::Builder::default().with_filter(|label| label == session::MAIN).build())
+        .plugin(tauri_plugin_window_state::Builder::default().with_filter(|label| label == session::MAIN).build());
+    #[cfg(target_os = "android")]
+    let builder_app = builder_app.plugin(android::init_plugin());
+    builder_app
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
@@ -171,14 +188,19 @@ pub fn run() {
             startup_log("setup-start");
             builder.mount_events(app);
             let handle = app.handle();
-            app.manage(dictionary::Dictionary::new(dictionary_path(handle)));
+            let data_dir = app.path().app_data_dir().expect("no app data dir");
+            let _ = std::fs::create_dir_all(&data_dir);
+            #[cfg(target_os = "android")]
+            let dict = android::prepare_dictionary(handle, &data_dir);
+            #[cfg(not(target_os = "android"))]
+            let dict = dictionary_path(handle);
+            app.manage(dictionary::Dictionary::new(dict));
             #[cfg(debug_assertions)]
             {
                 let t = std::time::Instant::now();
                 let r = app.state::<dictionary::Dictionary>().lookup("running");
                 eprintln!("[dictionary] self-test \"running\" -> {:?} in {:?}", r.ok().flatten().map(|d| d.lemma), t.elapsed());
             }
-            let data_dir = app.path().app_data_dir().expect("no app data dir");
             let h = handle.clone();
             let emit: backend::Emitter = std::sync::Arc::new(move |e| {
                 let _ = match e {
@@ -203,20 +225,25 @@ pub fn run() {
             startup_log("db-open");
             core.start();
             index::schedule_indexer(handle.clone(), core.clone(), std::time::Duration::from_secs(4));
-            app.manage(core);
+            app.manage(core.clone());
+            #[cfg(target_os = "android")]
+            android::start(handle, core);
             {
                 // Launch files are allow-listed now; the frontend collects them via take_launch_files.
                 let allow = app.state::<AllowList>();
                 let ok: Vec<String> = launch.iter().filter(|p| allow.allow(Path::new(p)).is_ok()).cloned().collect();
                 *app.state::<LaunchFiles>().0.lock().unwrap() = ok;
             }
+            #[cfg(target_os = "android")]
+            android::create_window(handle)?;
             if let Some(w) = app.get_webview_window(session::MAIN) {
                 app.state::<session::Registry>().add(session::MAIN);
                 window::setup(handle, &w);
+                #[cfg(desktop)]
                 window::ensure_on_screen(handle, &w); // the saved monitor may be gone
             }
-            let launch = app.state::<LaunchFiles>().0.lock().unwrap().clone();
-            multiwin::restore(handle, launch);
+            #[cfg(desktop)]
+            multiwin::restore(handle, app.state::<LaunchFiles>().0.lock().unwrap().clone());
             startup_log("setup-done");
             startup_log("window-shown");
             Ok(())
@@ -224,6 +251,14 @@ pub fn run() {
         .on_page_load(|w, payload| {
             if w.label() == session::MAIN && matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
                 startup_log("main-page-loaded");
+                #[cfg(target_os = "android")]
+                {
+                    // a (re)loaded page needs the inset CSS variables again
+                    let app = w.app_handle().clone();
+                    tauri::async_runtime::spawn(async move {
+                        let _ = android::call::<serde_json::Value>(&app, "applyInsets", serde_json::json!({})).await;
+                    });
+                }
             }
         })
         .on_window_event(|win, event| {
@@ -232,6 +267,7 @@ pub fn run() {
                 WindowEvent::Focused(true) => app.state::<session::Registry>().focus(win.label()),
                 WindowEvent::Destroyed => app.state::<session::Registry>().remove(win.label()),
                 // The normal (restored) size, so a window closed while maximized comes back maximized *over* it.
+                #[cfg(desktop)]
                 WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
                     if let Some(w) = app.get_webview_window(win.label()) {
                         window::set_memory_low(&w, w.is_minimized().unwrap_or(false));
@@ -261,6 +297,7 @@ pub fn run() {
                             Begin::Proceed => {}
                         }
                     }
+                    #[cfg(desktop)]
                     if label == session::MAIN {
                         multiwin::save_session(app);
                         multiwin::close_all_but(app, session::MAIN);

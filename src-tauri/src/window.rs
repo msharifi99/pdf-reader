@@ -68,7 +68,10 @@ pub fn setup(app: &AppHandle, window: &WebviewWindow) {
 }
 
 pub fn toggle_maximize(w: &WebviewWindow) {
+    #[cfg(desktop)]
     let _ = if w.is_maximized().unwrap_or(false) { w.unmaximize() } else { w.maximize() };
+    #[cfg(not(desktop))]
+    let _ = w;
 }
 
 /// Snap-layout state of one window: the maximize button rect (top-level client physical px:
@@ -234,46 +237,53 @@ pub fn set_maxbtn_rect(window: &WebviewWindow, x: f64, y: f64, w: f64, h: f64) {
     let _ = (window, x, y, w, h);
 }
 
-/// Monitors as physical rects, primary first.
-pub fn monitor_rects(app: &AppHandle) -> Vec<crate::session::Rect> {
-    let rect = |m: &tauri::Monitor| crate::session::Rect { x: m.position().x, y: m.position().y, w: m.size().width, h: m.size().height };
-    let mut v: Vec<_> = app.primary_monitor().ok().flatten().iter().map(rect).collect();
-    for m in app.available_monitors().unwrap_or_default() {
-        let r = rect(&m);
-        if !v.contains(&r) {
-            v.push(r);
+#[cfg(desktop)]
+mod desktop {
+    use super::*;
+
+    /// Monitors as physical rects, primary first.
+    pub fn monitor_rects(app: &AppHandle) -> Vec<crate::session::Rect> {
+        let rect = |m: &tauri::Monitor| crate::session::Rect { x: m.position().x, y: m.position().y, w: m.size().width, h: m.size().height };
+        let mut v: Vec<_> = app.primary_monitor().ok().flatten().iter().map(rect).collect();
+        for m in app.available_monitors().unwrap_or_default() {
+            let r = rect(&m);
+            if !v.contains(&r) {
+                v.push(r);
+            }
+        }
+        v
+    }
+
+    /// A window's position (outer) and size (inner, which is what `set_size` takes: no growth on restore), physical px.
+    pub fn outer_rect(w: &WebviewWindow) -> Option<crate::session::Rect> {
+        let (p, s) = (w.outer_position().ok()?, w.inner_size().ok()?);
+        Some(crate::session::Rect { x: p.x, y: p.y, w: s.width, h: s.height })
+    }
+
+    /// Move a window back on screen if the monitor it was saved on is gone or it hangs off the edge.
+    pub fn ensure_on_screen(app: &AppHandle, w: &WebviewWindow) {
+        if w.is_maximized().unwrap_or(false) || w.is_fullscreen().unwrap_or(false) || w.is_minimized().unwrap_or(false) {
+            return;
+        }
+        let Some(cur) = outer_rect(w) else { return };
+        let fixed = crate::session::clamp_to_monitors(cur, &monitor_rects(app));
+        if fixed != cur {
+            let _ = w.set_size(tauri::PhysicalSize::new(fixed.w, fixed.h));
+            let _ = w.set_position(tauri::PhysicalPosition::new(fixed.x, fixed.y));
         }
     }
-    v
-}
 
-/// A window's position (outer) and size (inner, which is what `set_size` takes: no growth on restore), physical px.
-pub fn outer_rect(w: &WebviewWindow) -> Option<crate::session::Rect> {
-    let (p, s) = (w.outer_position().ok()?, w.inner_size().ok()?);
-    Some(crate::session::Rect { x: p.x, y: p.y, w: s.width, h: s.height })
-}
-
-/// Move a window back on screen if the monitor it was saved on is gone or it hangs off the edge.
-pub fn ensure_on_screen(app: &AppHandle, w: &WebviewWindow) {
-    if w.is_maximized().unwrap_or(false) || w.is_fullscreen().unwrap_or(false) || w.is_minimized().unwrap_or(false) {
-        return;
-    }
-    let Some(cur) = outer_rect(w) else { return };
-    let fixed = crate::session::clamp_to_monitors(cur, &monitor_rects(app));
-    if fixed != cur {
-        let _ = w.set_size(tauri::PhysicalSize::new(fixed.w, fixed.h));
-        let _ = w.set_position(tauri::PhysicalPosition::new(fixed.x, fixed.y));
+    /// Bring a window to the front, restoring it from the taskbar if minimised.
+    pub fn focus(w: &WebviewWindow) {
+        let _ = w.show();
+        if w.is_minimized().unwrap_or(false) {
+            let _ = w.unminimize();
+        }
+        let _ = w.set_focus();
     }
 }
-
-/// Bring a window to the front, restoring it from the taskbar if minimised.
-pub fn focus(w: &WebviewWindow) {
-    let _ = w.show();
-    if w.is_minimized().unwrap_or(false) {
-        let _ = w.unminimize();
-    }
-    let _ = w.set_focus();
-}
+#[cfg(desktop)]
+pub use desktop::*;
 
 #[cfg(test)]
 mod tests {
