@@ -98,7 +98,7 @@ export const startCoverPassNow = (): void => startCoverPass(coverSaved);
 // ---- actions ---------------------------------------------------------------------------------
 
 /** Open a library book here, or in its own window with `newWindow`. Never throws. */
-export async function openLibraryBook(book: Book, opts: { locator?: Locator; newWindow?: boolean } = {}): Promise<boolean> {
+export async function openLibraryBook(book: Book, opts: { locator?: Locator; find?: string; newWindow?: boolean } = {}): Promise<boolean> {
   if (book.synced && !book.available) {
     // In the Remote Library but not on this Device: download it, then open it.
     const got = await ensureDownloaded(book);
@@ -110,7 +110,7 @@ export async function openLibraryBook(book: Book, opts: { locator?: Locator; new
     return false;
   }
   if (opts.newWindow) return openInNewWindow(book, opts.locator);
-  return openDocument(book.path, { locator: opts.locator });
+  return openDocument(book.path, { locator: opts.locator, find: opts.find });
 }
 
 async function findBook(id: string): Promise<Book | undefined> {
@@ -202,9 +202,9 @@ export async function searchContents(query: string, limit = 60): Promise<Content
   return list;
 }
 
-export async function openHit(bookId: string, locator: unknown): Promise<void> {
+export async function openHit(bookId: string, locator: unknown, find?: string): Promise<void> {
   const b = await findBook(bookId);
-  if (b) await openLibraryBook(b, { locator: locator as Locator });
+  if (b) await openLibraryBook(b, { locator: locator as Locator, find });
 }
 
 // ---- file pickers ----------------------------------------------------------------------------

@@ -6,6 +6,7 @@
  *   app.book            the open book (null in the library)
  *   await openDocument(pathOrFile)   // library click, Ctrl+O, drop, launch file. Never throws:
  *   await openDocument(path, { locator })  // open at a position (library search hit) -> app.book.initialLocator
+ *   await openDocument(path, { locator, find })  // ...and search the book for `find` (-> app.book.initialFind)
  *                                    // failures show the calm error dialog; resolves false.
  *   closeBook()         // back to the library
  *
@@ -35,6 +36,8 @@ export interface OpenBook {
   created?: boolean;
   /** Open here instead of the saved position (library full-text hit, deep link). The reader goes to it once. */
   initialLocator?: Locator;
+  /** Search the book for this once it is open (the query of a library full-text hit). */
+  initialFind?: string;
 }
 
 export const app = $state<{ view: AppView; book: OpenBook | null; version: string; opening: boolean }>({
@@ -70,7 +73,7 @@ const stripExt = (n: string) => n.replace(/\.[a-z0-9]{2,5}$/i, '');
 let seq = 0;
 
 /** Open a document from a path (Tauri) or a browser File (fake mode, drag-drop in dev). */
-export async function openDocument(input: string | File, opts: { locator?: Locator } = {}): Promise<boolean> {
+export async function openDocument(input: string | File, opts: { locator?: Locator; find?: string } = {}): Promise<boolean> {
   const name = typeof input === 'string' ? baseName(input) : input.name;
   const mine = ++seq;
   app.opening = true;
@@ -78,6 +81,7 @@ export async function openDocument(input: string | File, opts: { locator?: Locat
     const book = typeof input === 'string' ? await fromPath(input) : await fromFile(input);
     if (mine !== seq) return false; // a newer open won
     if (opts.locator) book.initialLocator = opts.locator;
+    if (opts.find) book.initialFind = opts.find;
     openBook(book);
     return true;
   } catch (err) {

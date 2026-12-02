@@ -123,7 +123,7 @@
   }
   function openTextHit(bookId: string, locator: unknown) {
     remember();
-    void openHit(bookId, locator);
+    void openHit(bookId, locator, q);
   }
   function clear() {
     search.q = '';
