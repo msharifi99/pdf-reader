@@ -52,6 +52,19 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             android::android_keep_screen_on,
             android::android_volume_keys,
             android::android_exit_to_home,
+            android::android_system_bars,
+            android::android_immersive,
+            android::android_back_intercept,
+            android::android_haptic,
+            android::android_orientation,
+            android::android_share,
+            android::android_tts_info,
+            android::android_tts_speak,
+            android::android_tts_cancel,
+            android::android_tts_pause,
+            android::android_tts_resume,
+            android::android_tts_meta,
+            android::android_tts_sleep,
             flush::flush_done,
             multiwin::open_book_window,
             multiwin::window_set_book,
@@ -123,7 +136,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             ocr::ocr_status,
             ocr::clear_ocr,
         ])
-        .events(collect_events![OpenFiles, window::MaxButtonHover, LibraryChanged, IngestProgress, BackupRestored, SettingsChanged, FlushRequest, IndexProgress, IndexControl, SyncStatus, ProgressMoved, DownloadProgress, android::BackPressed, android::VolumeKey, android::InsetsChanged])
+        .events(collect_events![OpenFiles, window::MaxButtonHover, LibraryChanged, IngestProgress, BackupRestored, SettingsChanged, FlushRequest, IndexProgress, IndexControl, SyncStatus, ProgressMoved, DownloadProgress, android::BackPressed, android::VolumeKey, android::InsetsChanged, android::BackGesture, android::TtsEvent, android::TtsRemote])
 }
 
 pub fn export_bindings(builder: &Builder<tauri::Wry>) {

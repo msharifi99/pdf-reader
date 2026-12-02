@@ -1,6 +1,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Base application theme. -->
     <style name="Theme.quire" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your theme here. -->
+        <!-- The cold-start window colour (DESIGN 2.7); MainActivity swaps in the last theme background. -->
+        <item name="android:windowBackground">#FFFDF6E3</item>
+        <item name="android:windowSplashScreenBackground">#FFFDF6E3</item>
     </style>
 </resources>

@@ -25,6 +25,10 @@
  * starts at the selection when there is one) plus `speech.next`, `speech.prev`, `speech.stop`,
  * `speech.faster`, `speech.slower` (no default keys). Call `speech.stop()` when the book closes.
  *
+ * Android: `speech` runs on the native TextToSpeech queue (./native.ts) with the same API. Extra: `setReadAloudMeta(title, chapter)`
+ * (notification text) and `setSleepTimer(minutes | null)`. Lock-screen, notification, audio-focus and sleep-timer changes arrive as the
+ * `TtsRemote` event and are mirrored onto the controller (pause/resume/next/prev/stop).
+ *
  * Highlighting: reflow engines get `showSpeech(word, sentence)` (which also turns the page); other engines get
  * `setDecorations('speech', ...)` and `goTo` when the spoken page changes.
  *
@@ -37,6 +41,7 @@
 import { core } from '../core/core';
 import { commands, defineCommand, type Command } from '../commands';
 import type { Locator } from '../engines/types';
+import { createNativeSpeech, isAndroidApp } from './native';
 import { SpeechController, RATE_MAX, RATE_MIN, type SpeechEngine, type SpeechStorage } from './controller.svelte';
 
 export { SpeechController, RATE_MIN, RATE_MAX, type SpeechEngine, type SpeechState, type SpeechStorage } from './controller.svelte';
@@ -48,7 +53,24 @@ const coreStorage: SpeechStorage = {
   save: async (v) => void (await core.setSetting('speech', v)),
 };
 
-export const speech = new SpeechController({ storage: coreStorage });
+/** Android: the native TextToSpeech backend (foreground service + MediaSession). Everywhere else: Web Speech. */
+export const speech = new SpeechController({ storage: coreStorage, ...(isAndroidApp() ? createNativeSpeech() : {}) });
+
+/** Android: title/subtitle of the lock-screen / notification player (book title, chapter). No-op elsewhere. */
+export function setReadAloudMeta(title: string, subtitle = ''): void {
+  if (isAndroidApp()) void core.androidTtsMeta(title, subtitle).catch(() => {});
+}
+
+let sleepTimer: ReturnType<typeof setTimeout> | undefined;
+/**
+ * Stop reading aloud in `minutes` (null clears). Native on Android (keeps counting with the screen off; the controller stops on
+ * the `stop` remote), a plain timer elsewhere. "End of chapter" is the reader's job (call speech.stop()).
+ */
+export function setSleepTimer(minutes: number | null): void {
+  clearTimeout(sleepTimer);
+  if (isAndroidApp()) void core.androidTtsSleep(minutes && minutes > 0 ? minutes : null).catch(() => {});
+  else if (minutes && minutes > 0) sleepTimer = setTimeout(() => speech.stop(), minutes * 60_000);
+}
 
 export interface SpeechContext {
   /** Book language (BCP-47) to pick a matching voice. */

@@ -7,8 +7,17 @@ import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import android.view.HapticFeedbackConstants
 import android.view.WindowManager
 import android.webkit.WebView
+import android.content.pm.ActivityInfo
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.net.ConnectivityManager
+import android.net.Network
+import androidx.core.content.FileProvider
+import androidx.core.view.WindowInsetsCompat.Type
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.result.ActivityResult
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -53,7 +62,9 @@ class QuirePlugin(private val activity: Activity) : Plugin(activity) {
 
   // ---- events to Rust ------------------------------------------------------------------------------------------
 
-  @Synchronized private fun push(o: JSObject) {
+  @Synchronized fun push(o: JSObject) {
+    // back-gesture progress arrives at the display rate: only the latest one matters
+    if (o.optString("kind") == "backProgress" && queue.lastOrNull()?.optString("kind") == "backProgress") queue.removeLast()
     queue.addLast(o)
     flush()
   }
@@ -75,6 +86,17 @@ class QuirePlugin(private val activity: Activity) : Plugin(activity) {
 
   fun pushBack() = push(JSObject().put("kind", "back"))
 
+  private var lastBackProgress = 0.0
+  private var lastBackEdge = "left"
+
+  /** Predictive back: phase = start | progress | cancel | commit. `commit` is followed by the plain `back` event. */
+  fun pushBackGesture(phase: String, progress: Double? = null, edge: Int? = null) {
+    if (progress != null) lastBackProgress = progress
+    if (edge != null) lastBackEdge = if (edge == 1) "right" else "left"
+    val p = if (phase == "cancel") 0.0 else if (phase == "commit") 1.0 else lastBackProgress
+    push(JSObject().put("kind", if (phase == "progress") "backProgress" else "backGesture").put("phase", phase).put("progress", p).put("edge", lastBackEdge))
+  }
+
   /** Returns true when the key was taken (volume keys are on). */
   fun onVolumeKey(up: Boolean, first: Boolean): Boolean {
     if (!volumeKeysOn) return false
@@ -87,6 +109,10 @@ class QuirePlugin(private val activity: Activity) : Plugin(activity) {
   override fun load(webView: WebView) {
     instance = this
     this.webView = webView
+    lockDebugging()
+    Tts.sink = { push(it) }
+    webView.setBackgroundColor(savedBackground())
+    watchNetwork()
     val content = activity.findViewById<android.view.View>(android.R.id.content)
     ViewCompat.setOnApplyWindowInsetsListener(content) { _, w ->
       val bars = w.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -104,7 +130,221 @@ class QuirePlugin(private val activity: Activity) : Plugin(activity) {
 
   override fun onNewIntent(intent: Intent) = handleIntent(intent)
 
-  override fun onResume() = push(JSObject().put("kind", "resume"))
+  /** Release builds never expose the webview to chrome://inspect. wry enables debugging when its devtools feature is on, after the webview exists, so switch it off again once that is done. */
+  private fun lockDebugging() {
+    if (BuildConfig.DEBUG) return
+    val h = android.os.Handler(android.os.Looper.getMainLooper())
+    for (ms in longArrayOf(0, 500, 2000, 6000)) h.postDelayed({ WebView.setWebContentsDebuggingEnabled(false) }, ms)
+  }
+
+  override fun onResume() {
+    lockDebugging()
+    push(JSObject().put("kind", "resume"))
+  }
+
+  // ---- network regained (sync trigger) -------------------------------------------------------------------------
+
+  private var hadNetwork = false
+  private var lostNetwork = false
+
+  private fun watchNetwork() {
+    try {
+      val cm = activity.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+      cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+          if (hadNetwork && lostNetwork) push(JSObject().put("kind", "network"))
+          hadNetwork = true
+          lostNetwork = false
+        }
+
+        override fun onLost(network: Network) {
+          lostNetwork = true
+        }
+      })
+    } catch (e: Exception) {
+      android.util.Log.w("Quire", "network callback: $e")
+    }
+  }
+
+  // ---- theme background, system bars, immersive ---------------------------------------------------------------
+
+  private fun prefs() = activity.getSharedPreferences("quire_native", android.content.Context.MODE_PRIVATE)
+
+  private fun savedBackground(): Int = prefs().getInt("bg", MainActivity.defaultBackground(activity))
+
+  private fun str(a: JSObject, k: String): String? = if (a.has(k) && !a.isNull(k)) a.getString(k) else null
+
+  /** CSS "#rrggbb" or "#rrggbbaa" -> ARGB int. */
+  private fun css(c: String): Int {
+    val h = c.trim().removePrefix("#")
+    val v = h.toLong(16)
+    return if (h.length == 8) (((v and 0xff) shl 24) or (v shr 8)).toInt() else (0xff000000 or v).toInt()
+  }
+
+  /**
+   * { background?: "#rrggbb", statusIcons?: "light"|"dark", navIcons?: "light"|"dark", navColor?: "#rrggbb[aa]" | null }.
+   * `background` is the theme's --bg: it paints the window and the webview and is stored for the next cold start.
+   * "dark" icons are for light backgrounds. A null navColor is transparent (the page shows through).
+   */
+  @Command fun systemBars(invoke: Invoke) {
+    val a = invoke.getArgs()
+    try {
+      val bg = str(a, "background")?.let { css(it) }
+      val status = str(a, "statusIcons")
+      val nav = str(a, "navIcons")
+      val navRaw = str(a, "navColor")
+      val navColor = if (navRaw.isNullOrEmpty()) Color.TRANSPARENT else css(navRaw)
+      activity.runOnUiThread {
+        val w = activity.window
+        val c = WindowInsetsControllerCompat(w, w.decorView)
+        if (bg != null) {
+          prefs().edit().putInt("bg", bg).apply()
+          w.setBackgroundDrawable(ColorDrawable(bg))
+          webView?.setBackgroundColor(bg)
+        }
+        if (status != null) c.isAppearanceLightStatusBars = status == "dark"
+        if (nav != null) c.isAppearanceLightNavigationBars = nav == "dark"
+        if (navRaw != null) w.navigationBarColor = navColor
+        if (Build.VERSION.SDK_INT >= 29) w.isNavigationBarContrastEnforced = false
+      }
+      invoke.resolve()
+    } catch (e: Exception) {
+      invoke.reject(e.toString())
+    }
+  }
+
+  /** Hide (or show) the system bars; a swipe from the edge shows them transiently. `keepStatusBar` hides only the navigation bar. */
+  @Command fun immersive(invoke: Invoke) {
+    val a = invoke.getArgs()
+    val on = a.getBoolean("on")
+    val keepStatus = a.has("keepStatusBar") && !a.isNull("keepStatusBar") && a.getBoolean("keepStatusBar")
+    activity.runOnUiThread {
+      val w = activity.window
+      val c = WindowInsetsControllerCompat(w, w.decorView)
+      c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+      if (on) {
+        if (keepStatus) c.show(Type.statusBars())
+        c.hide(if (keepStatus) Type.navigationBars() else Type.systemBars())
+      } else c.show(Type.systemBars())
+    }
+    invoke.resolve()
+  }
+
+  // ---- back interception, haptics, orientation -------------------------------------------------------------------
+
+  /** With interception off the system handles back itself (its back-to-home animation). On by default. */
+  @Command fun backIntercept(invoke: Invoke) {
+    val on = invoke.getArgs().getBoolean("enabled")
+    activity.runOnUiThread { (activity as? MainActivity)?.backCallback?.isEnabled = on }
+    invoke.resolve()
+  }
+
+  /** kind: tick | click | heavy | confirm | reject | handle (DESIGN 2.10). Goes through performHapticFeedback, so the system "Touch feedback" setting applies. */
+  @Command fun haptic(invoke: Invoke) {
+    val kind = invoke.getArgs().getString("kind")
+    val sdk = Build.VERSION.SDK_INT
+    val c = when (kind) {
+      "tick" -> HapticFeedbackConstants.CLOCK_TICK
+      "click" -> HapticFeedbackConstants.CONTEXT_CLICK
+      "heavy" -> HapticFeedbackConstants.LONG_PRESS
+      "confirm" -> if (sdk >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.CONTEXT_CLICK
+      "reject" -> if (sdk >= 30) HapticFeedbackConstants.REJECT else -1
+      "handle" -> HapticFeedbackConstants.TEXT_HANDLE_MOVE
+      else -> -1
+    }
+    if (c >= 0) activity.runOnUiThread { (webView ?: activity.window.decorView).performHapticFeedback(c) }
+    invoke.resolve()
+  }
+
+  /** mode: system (follow auto-rotate) | lock (keep the current orientation) | portrait | landscape. */
+  @Command fun orientation(invoke: Invoke) {
+    val mode = invoke.getArgs().getString("mode")
+    activity.runOnUiThread {
+      activity.requestedOrientation = when (mode) {
+        "lock" -> ActivityInfo.SCREEN_ORIENTATION_LOCKED
+        "portrait" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        "landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+      }
+    }
+    invoke.resolve()
+  }
+
+  // ---- share sheet -------------------------------------------------------------------------------------------------
+
+  /** { text?, path?, mime?, title?, filename? }: share text, or a file (FileProvider), or text as a file (`filename`, e.g. highlights.md). */
+  @Command fun share(invoke: Invoke) {
+    val a = invoke.getArgs()
+    pool.execute {
+      try {
+        val text = str(a, "text")
+        val path = str(a, "path")
+        val filename = str(a, "filename")
+        val title = str(a, "title")
+        var mime = str(a, "mime")
+        val send = Intent(Intent.ACTION_SEND)
+        var file: File? = path?.let { File(it) }
+        if (file == null && text != null && filename != null) {
+          val dir = File(activity.cacheDir, "share").also { it.mkdirs() }
+          file = File(dir, safeName(filename)).also { it.writeText(text) }
+        }
+        if (file != null) {
+          if (!file.exists()) throw java.io.FileNotFoundException(file.name)
+          val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", file)
+          send.putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+          mime = mime ?: android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "application/octet-stream"
+        } else if (text != null) {
+          send.putExtra(Intent.EXTRA_TEXT, text)
+          mime = mime ?: "text/plain"
+        } else throw IllegalArgumentException("nothing to share")
+        send.type = mime
+        if (title != null) send.putExtra(Intent.EXTRA_SUBJECT, title)
+        val chooser = Intent.createChooser(send, title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        activity.runOnUiThread { activity.startActivity(chooser) }
+        invoke.resolve()
+      } catch (e: Exception) {
+        invoke.reject(e.toString())
+      }
+    }
+  }
+
+  // ---- read aloud --------------------------------------------------------------------------------------------------
+
+  @Command fun ttsInfo(invoke: Invoke) {
+    Tts.init(activity)
+    Tts.info { invoke.resolve(it) }
+  }
+
+  @Command fun ttsSpeak(invoke: Invoke) {
+    val a = invoke.getArgs()
+    if (Build.VERSION.SDK_INT >= 33 && !Tts.active &&
+      activity.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+    ) activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4711) // the media notification needs it; speech does not
+    Tts.speak(
+      activity,
+      Tts.Req(
+        a.getString("id"), a.getString("text"), str(a, "voice"), str(a, "lang"),
+        (if (a.has("rate")) a.getDouble("rate") else 1.0).toFloat(), (if (a.has("pitch")) a.getDouble("pitch") else 1.0).toFloat(),
+      )
+    )
+    invoke.resolve()
+  }
+
+  @Command fun ttsCancel(invoke: Invoke) { Tts.cancel(); invoke.resolve() }
+  @Command fun ttsPause(invoke: Invoke) { Tts.pause(); invoke.resolve() }
+  @Command fun ttsResume(invoke: Invoke) { Tts.resume(); invoke.resolve() }
+
+  @Command fun ttsMeta(invoke: Invoke) {
+    val a = invoke.getArgs()
+    Tts.setMeta(str(a, "title") ?: "", str(a, "subtitle") ?: "")
+    invoke.resolve()
+  }
+
+  @Command fun ttsSleep(invoke: Invoke) {
+    val a = invoke.getArgs()
+    Tts.sleep(if (a.has("minutes") && !a.isNull("minutes")) a.getDouble("minutes") else null)
+    invoke.resolve()
+  }
 
   private fun injectInsets() {
     val i = insets

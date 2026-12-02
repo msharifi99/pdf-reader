@@ -29,3 +29,9 @@ Gradle reads the credentials from the git-ignored `src-tauri/gen/android/keystor
 
 Indexing runs inside the main webview (`src/lib/indexing/android.ts`), started 8 s after boot, one book at a time, in 10 ms
 slices handed out by `requestIdleCallback`, paused while a book is open or the app is in the background. Desktop uses the hidden indexer window.
+
+### Release hardening and background sync
+
+Release builds switch WebView remote debugging off (`QuirePlugin.lockDebugging`; wry turns it on after the webview exists), debug builds keep it
+(`adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`). Background sync is not a WorkManager job: the Rust sync engine lives in
+the app process with the webview-hosted core, so a worker would have to boot all of it. Instead sync runs on every resume and when the network returns (and the engine's own timer while the process lives).

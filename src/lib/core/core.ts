@@ -3,7 +3,7 @@
  * fake in a plain browser (Playwright, `npm run dev` in Chromium). Both are typed as `CoreApi`,
  * which is derived from the generated bindings, so the fake cannot drift from Rust.
  */
-import type { Book, DownloadProgress, IndexControl, IndexProgress, Insets, OcrPage, ProgressMoved, SyncStatus, commands } from './bindings';
+import type { BackGesture, Book, DownloadProgress, IndexControl, IndexProgress, Insets, OcrPage, ProgressMoved, SyncStatus, TtsEvent, TtsRemote, commands } from './bindings';
 
 export type CoreApi = typeof commands;
 
@@ -41,6 +41,12 @@ export interface CoreEvents {
   onVolumeKey(cb: (direction: 'up' | 'down') => void): Promise<Unlisten>;
   /** Android: window insets changed (system bars, cutout, keyboard), in CSS px. The `--safe-*` / `--ime-bottom` CSS variables are updated too. */
   onInsetsChanged(cb: (i: Insets) => void): Promise<Unlisten>;
+  /** Android 13+ predictive back: start / progress (0..1, edge left|right) / cancel / commit. A commit is followed by onBackPressed. Never fires on desktop. */
+  onBackGesture(cb: (g: BackGesture) => void): Promise<Unlisten>;
+  /** Android native read-aloud: an utterance started, a word is spoken (range), ended or failed. */
+  onTtsEvent(cb: (e: TtsEvent) => void): Promise<Unlisten>;
+  /** Android native read-aloud: lock screen / notification / headset / audio focus / sleep timer changed playback (pause, resume, next, prev, stop). */
+  onTtsRemote(cb: (r: TtsRemote) => void): Promise<Unlisten>;
 }
 
 /**
@@ -98,6 +104,9 @@ export const coreEvents: CoreEvents = {
   onBackPressed: (cb) => current().events.onBackPressed(cb),
   onVolumeKey: (cb) => current().events.onVolumeKey(cb),
   onInsetsChanged: (cb) => current().events.onInsetsChanged(cb),
+  onBackGesture: (cb) => current().events.onBackGesture(cb),
+  onTtsEvent: (cb) => current().events.onTtsEvent(cb),
+  onTtsRemote: (cb) => current().events.onTtsRemote(cb),
 };
 
 /** Binary-body commands: `await raw.ocrPage({ bookId, page, width, height }, rgba)`. */
@@ -161,6 +170,9 @@ export async function initCore(): Promise<CoreRuntime> {
         onBackPressed: (cb) => events.backPressed.listen(() => cb()),
         onVolumeKey: (cb) => events.volumeKey.listen((e) => cb(e.payload.direction as 'up' | 'down')),
         onInsetsChanged: (cb) => events.insetsChanged.listen((e) => cb(e.payload)),
+        onBackGesture: (cb) => events.backGesture.listen((e) => cb(e.payload)),
+        onTtsEvent: (cb) => events.ttsEvent.listen((e) => cb(e.payload)),
+        onTtsRemote: (cb) => events.ttsRemote.listen((e) => cb(e.payload)),
       },
       raw: {
         // Raw body + `x-*` headers (see src-tauri/src/backend/raw.rs).

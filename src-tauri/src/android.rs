@@ -41,6 +41,143 @@ pub struct Insets {
 #[derive(Serialize, Deserialize, Debug, Clone, specta::Type, Event)]
 pub struct InsetsChanged(pub Insets);
 
+/// Predictive back (Android 13+): the back gesture's progress, so the topmost layer can animate (DESIGN 3.5). A `commit`
+/// is always followed by `BackPressed`, which is what closes the layer; `cancel` means the layer springs back.
+#[derive(Serialize, Deserialize, Debug, Clone, Default, specta::Type, Event)]
+pub struct BackGesture {
+    /// "start" | "progress" | "cancel" | "commit"
+    pub phase: String,
+    /// 0..1 (1 on commit, 0 on cancel)
+    pub progress: f64,
+    /// Which edge the swipe started from: "left" | "right"
+    pub edge: String,
+}
+
+/// Read-aloud progress of one utterance (the `id` given to `android_tts_speak`).
+#[derive(Serialize, Deserialize, Debug, Clone, Default, specta::Type, Event)]
+pub struct TtsEvent {
+    /// "start" | "range" (a word is being spoken: `start..end` are UTF-16 offsets into the utterance text) | "end" | "error"
+    pub event: String,
+    pub id: String,
+    pub start: u32,
+    pub end: u32,
+    /// For "error": a Web-Speech-style code ("synthesis-failed")
+    pub error: String,
+}
+
+/// The user (lock screen, notification, headset) or the system (audio focus, headphones unplugged, sleep timer) changed
+/// playback natively. Native playback already reacted; the frontend must follow with its own state.
+#[derive(Serialize, Deserialize, Debug, Clone, Default, specta::Type, Event)]
+pub struct TtsRemote {
+    /// "pause" | "resume" | "next" | "prev" | "stop"
+    pub action: String,
+    /// "sleep" for a sleep-timer stop
+    pub reason: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TtsVoice {
+    /// The engine's voice name (stable id).
+    pub uri: String,
+    pub name: String,
+    /// BCP-47
+    pub lang: String,
+    /// Works offline
+    pub local: bool,
+    pub is_default: bool,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Default, specta::Type)]
+pub struct TtsInfo {
+    /// False when no speech engine is installed/usable.
+    pub available: bool,
+    pub voices: Vec<TtsVoice>,
+}
+
+/// One utterance for the native queue. Utterances play in the order they were sent.
+#[derive(Serialize, Deserialize, Debug, Clone, specta::Type)]
+pub struct TtsUtterance {
+    pub id: String,
+    pub text: String,
+    /// Engine voice name (`TtsVoice.uri`); None = by `lang`, else the engine default.
+    pub voice: Option<String>,
+    pub lang: Option<String>,
+    /// 1 = normal
+    pub rate: f64,
+    pub pitch: f64,
+}
+
+/// System bars and window colours. Every field is optional: send only what changes.
+#[derive(Serialize, Deserialize, Debug, Clone, Default, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemBars {
+    /// The theme's `--bg` as "#rrggbb": paints the window and webview now and before the webview paints at the next cold start.
+    #[serde(default)]
+    #[specta(optional)]
+    pub background: Option<String>,
+    /// "dark" icons for light backgrounds, "light" icons for dark ones.
+    #[serde(default)]
+    #[specta(optional)]
+    pub status_icons: Option<String>,
+    #[serde(default)]
+    #[specta(optional)]
+    pub nav_icons: Option<String>,
+    /// "#rrggbb" or "#rrggbbaa" behind the navigation buttons (3-button navigation). Omit to leave it; "" = transparent.
+    #[serde(default)]
+    #[specta(optional)]
+    pub nav_color: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum HapticKind {
+    /// A slider/scrubber detent, a text-size step (CLOCK_TICK)
+    Tick,
+    /// A light confirmation click (CONTEXT_CLICK)
+    Click,
+    /// Long-press (LONG_PRESS)
+    Heavy,
+    /// A highlight was created, a bookmark toggled (CONFIRM; CONTEXT_CLICK before Android 11)
+    Confirm,
+    /// Wrong password, failed action (REJECT; nothing before Android 11)
+    Reject,
+    /// A selection handle snapped to a word boundary (TEXT_HANDLE_MOVE)
+    Handle,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum OrientationMode {
+    /// Follow the system's auto-rotate
+    System,
+    /// Keep the current orientation
+    Lock,
+    Portrait,
+    Landscape,
+}
+
+/// What to hand to the Android share sheet: `text`, or a file (`path`, inside the app's storage), or `text` saved as a
+/// file named `filename` (e.g. "highlights.md").
+#[derive(Serialize, Deserialize, Debug, Clone, Default, specta::Type)]
+pub struct ShareRequest {
+    #[serde(default)]
+    #[specta(optional)]
+    pub text: Option<String>,
+    #[serde(default)]
+    #[specta(optional)]
+    pub path: Option<String>,
+    #[serde(default)]
+    #[specta(optional)]
+    pub mime: Option<String>,
+    #[serde(default)]
+    #[specta(optional)]
+    pub title: Option<String>,
+    #[serde(default)]
+    #[specta(optional)]
+    pub filename: Option<String>,
+}
+
 /// A folder the user granted access to (Android tree URI) and a readable name for it.
 #[derive(Serialize, Deserialize, Debug, Clone, specta::Type)]
 pub struct PickedFolder {
@@ -126,6 +263,89 @@ pub async fn android_volume_keys(app: AppHandle, enabled: bool) -> Res<()> {
 pub async fn android_exit_to_home(app: AppHandle) -> Res<()> {
     #[cfg(target_os = "android")]
     return droid::call::<serde_json::Value>(&app, "exitToHome", serde_json::json!({})).await.map(|_| ());
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        unsupported()
+    }
+}
+
+/// Defines a command that forwards to a Kotlin `QuirePlugin` command and resolves to nothing; `Unsupported` off Android.
+macro_rules! native_cmd {
+    ($(#[$m:meta])* $name:ident, $kotlin:literal $(, $arg:ident : $ty:ty)* ; $json:expr) => {
+        $(#[$m])*
+        #[tauri::command]
+        #[specta::specta]
+        pub async fn $name(app: AppHandle $(, $arg: $ty)*) -> Res<()> {
+            #[cfg(target_os = "android")]
+            return droid::call::<serde_json::Value>(&app, $kotlin, $json).await.map(|_| ());
+            #[cfg(not(target_os = "android"))]
+            {
+                let _ = (app $(, $arg)*);
+                unsupported()
+            }
+        }
+    };
+}
+
+native_cmd!(
+    /// Window background, system bar icon brightness and navigation-bar colour (DESIGN 2.7). Call on every theme change and
+    /// whenever a sheet/scrim opens or closes.
+    android_system_bars, "systemBars", bars: SystemBars; serde_json::to_value(&bars).unwrap_or_default()
+);
+native_cmd!(
+    /// Reader immersive mode: hide (or show) the system bars; a swipe from the edge reveals them transiently. `keep_status_bar`
+    /// hides only the navigation bar ("Show status bar" setting).
+    android_immersive, "immersive", on: bool, keep_status_bar: bool; serde_json::json!({ "on": on, "keepStatusBar": keep_status_bar })
+);
+native_cmd!(
+    /// Let the frontend handle back (true, default) or hand it to the system (false: its back-to-home animation, the app goes
+    /// to the background). Use false when there is nothing left to close.
+    android_back_intercept, "backIntercept", enabled: bool; serde_json::json!({ "enabled": enabled })
+);
+native_cmd!(
+    /// A haptic tick (the system "Touch feedback" setting is respected). Call sparingly (DESIGN 2.10).
+    android_haptic, "haptic", kind: HapticKind; serde_json::json!({ "kind": kind })
+);
+native_cmd!(
+    /// Follow the system's rotation, or lock/force an orientation.
+    android_orientation, "orientation", mode: OrientationMode; serde_json::json!({ "mode": mode })
+);
+native_cmd!(
+    /// The Android share sheet.
+    android_share, "share", request: ShareRequest; serde_json::to_value(&request).unwrap_or_default()
+);
+native_cmd!(
+    /// Queue an utterance for native read-aloud. The first one starts the foreground service and the media notification.
+    android_tts_speak, "ttsSpeak", utterance: TtsUtterance; serde_json::to_value(&utterance).unwrap_or_default()
+);
+native_cmd!(
+    /// Stop speaking, drop the queue and end the read-aloud session.
+    android_tts_cancel, "ttsCancel"; serde_json::json!({})
+);
+native_cmd!(
+    /// Pause: the unfinished utterances are kept and the interrupted one restarts on resume.
+    android_tts_pause, "ttsPause"; serde_json::json!({})
+);
+native_cmd!(
+    /// Resume after `android_tts_pause`.
+    android_tts_resume, "ttsResume"; serde_json::json!({})
+);
+native_cmd!(
+    /// Title and subtitle of the media notification / lock screen (book title, chapter).
+    android_tts_meta, "ttsMeta", title: String, subtitle: String; serde_json::json!({ "title": title, "subtitle": subtitle })
+);
+native_cmd!(
+    /// Sleep timer: stop reading aloud in `minutes` (None or 0 clears it). Fires `TtsRemote { action: "stop", reason: "sleep" }`.
+    android_tts_sleep, "ttsSleep", minutes: Option<f64>; serde_json::json!({ "minutes": minutes })
+);
+
+/// The speech engine's voices, and whether read-aloud is available at all.
+#[tauri::command]
+#[specta::specta]
+pub async fn android_tts_info(app: AppHandle) -> Res<TtsInfo> {
+    #[cfg(target_os = "android")]
+    return droid::call(&app, "ttsInfo", serde_json::json!({})).await;
     #[cfg(not(target_os = "android"))]
     {
         let _ = app;
@@ -283,6 +503,9 @@ mod droid {
         direction: String,
         #[serde(default)]
         insets: Option<Insets>,
+        /// The rest of the object: typed per `kind` (tts, ttsRemote, backGesture, backProgress)
+        #[serde(flatten)]
+        rest: serde_json::Map<String, serde_json::Value>,
     }
 
     /// Tree-folder ops + the Kotlin event loop. Call once the Core exists.
@@ -332,7 +555,25 @@ mod droid {
                     let _ = InsetsChanged(i).emit(app);
                 }
             }
+            "backGesture" | "backProgress" => {
+                if let Ok(g) = serde_json::from_value::<BackGesture>(serde_json::Value::Object(ev.rest)) {
+                    let _ = g.emit(app);
+                }
+            }
+            "tts" => {
+                if let Ok(t) = serde_json::from_value::<TtsEvent>(serde_json::Value::Object(ev.rest)) {
+                    let _ = t.emit(app);
+                }
+            }
+            "ttsRemote" => {
+                if let Ok(t) = serde_json::from_value::<TtsRemote>(serde_json::Value::Object(ev.rest)) {
+                    let _ = t.emit(app);
+                }
+            }
+            // sync when the network comes back (the in-process sync loop keeps its own timer while the process lives)
+            "network" => core.sync.sync_now(),
             "resume" => {
+                core.sync.sync_now();
                 // folders are rescanned when the app comes back (no live watching), at most every 10 s
                 let mut t = last_scan.lock().unwrap();
                 if t.elapsed() > Duration::from_secs(10) {

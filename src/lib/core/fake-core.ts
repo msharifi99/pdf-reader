@@ -1,5 +1,5 @@
 /** In-memory backend for Playwright and browser dev. Typed against `CoreApi`: a missing command fails `tsc`. */
-import type { Annotation, Book, BookIndex, Chunk, Collection, DownloadProgress, Format, IndexControl, IndexProgress, Insets, Json, OcrPage, OcrWordN, Progress, ProgressMoved, SyncStatus, TextHit } from './bindings';
+import type { Annotation, BackGesture, Book, BookIndex, Chunk, Collection, DownloadProgress, Format, IndexControl, IndexProgress, Insets, Json, OcrPage, OcrWordN, Progress, ProgressMoved, SyncStatus, TextHit, TtsEvent, TtsRemote } from './bindings';
 import type { CoreApi, CoreEvents, CoreRuntime, RawApi, Unlisten } from './core';
 
 type Listener<T> = Set<(v: T) => void>;
@@ -63,6 +63,12 @@ export function createFakeRuntime(): CoreRuntime {
   const backPressed: Listener<void> = new Set();
   const volumeKey: Listener<'up' | 'down'> = new Set();
   const insetsChanged: Listener<Insets> = new Set();
+  const backGesture: Listener<BackGesture> = new Set();
+  const ttsEvent: Listener<TtsEvent> = new Set();
+  const ttsRemote: Listener<TtsRemote> = new Set();
+  /** Every native Android command the UI called, in order (haptics, system bars, share, orientation...). */
+  const native: { cmd: string; args: unknown }[] = [];
+  const rec = (cmd: string, args?: unknown) => (native.push({ cmd, args }), null);
   let insets: Insets = { top: 0, right: 0, bottom: 0, left: 0, ime: 0 };
   // No server in the browser: pairing "works" so Settings › Sync can be looked at; nothing syncs.
   let syncStatus: SyncStatus = { state: 'off', serverUrl: null, lanUrl: null, deviceName: null, lastSync: null, message: null, pending: 0, via: null };
@@ -288,6 +294,20 @@ export function createFakeRuntime(): CoreRuntime {
     androidKeepScreenOn: async () => null,
     androidVolumeKeys: async () => null,
     androidExitToHome: async () => null,
+    androidSystemBars: async (bars) => rec('systemBars', bars),
+    androidImmersive: async (on, keepStatusBar) => rec('immersive', { on, keepStatusBar }),
+    androidBackIntercept: async (enabled) => rec('backIntercept', { enabled }),
+    androidHaptic: async (kind) => rec('haptic', { kind }),
+    androidOrientation: async (mode) => rec('orientation', { mode }),
+    androidShare: async (request) => rec('share', request),
+    // No native speech engine in a browser: the speech controller keeps using the browser's speechSynthesis.
+    androidTtsInfo: async () => ({ available: false, voices: [] }),
+    androidTtsSpeak: async (u) => rec('ttsSpeak', u),
+    androidTtsCancel: async () => rec('ttsCancel'),
+    androidTtsPause: async () => rec('ttsPause'),
+    androidTtsResume: async () => rec('ttsResume'),
+    androidTtsMeta: async (title, subtitle) => rec('ttsMeta', { title, subtitle }),
+    androidTtsSleep: async (minutes) => rec('ttsSleep', { minutes }),
     // A browser has one window: the UI falls back to opening in place, so this is never called.
     openBookWindow: async () => 'reader-1',
     windowSetBook: async () => {},
@@ -572,6 +592,9 @@ export function createFakeRuntime(): CoreRuntime {
     onBackPressed: (cb) => sub(backPressed, () => cb()),
     onVolumeKey: (cb) => sub(volumeKey, cb),
     onInsetsChanged: (cb) => sub(insetsChanged, cb),
+    onBackGesture: (cb) => sub(backGesture, cb),
+    onTtsEvent: (cb) => sub(ttsEvent, cb),
+    onTtsRemote: (cb) => sub(ttsRemote, cb),
   };
 
   const raw: RawApi = {
@@ -591,6 +614,14 @@ export function createFakeRuntime(): CoreRuntime {
     /** Android hardware back / volume keys / insets (mobile Playwright projects). */
     emitBack: () => backPressed.forEach((cb) => cb()),
     emitVolumeKey: (d: 'up' | 'down') => volumeKey.forEach((cb) => cb(d)),
+    /** Predictive back: emitBackGesture('start'), ('progress', 0.4, 'left'), ('cancel') or ('commit'; also call emitBack(), as the device does). */
+    emitBackGesture: (phase: string, progress = phase === 'commit' ? 1 : 0, edge: 'left' | 'right' = 'left') => backGesture.forEach((cb) => cb({ phase, progress, edge })),
+    /** Native read-aloud events (core.onTtsEvent / onTtsRemote). */
+    emitTts: (e: Partial<TtsEvent> & { event: string; id: string }) => ttsEvent.forEach((cb) => cb({ start: 0, end: 0, error: '', ...e })),
+    emitTtsRemote: (action: string, reason: string | null = null) => ttsRemote.forEach((cb) => cb({ action, reason })),
+    /** The native Android commands the UI called so far (haptic, systemBars, immersive, orientation, share, backIntercept, tts*). */
+    nativeCalls: () => native.slice(),
+    clearNativeCalls: () => void (native.length = 0),
     setInsets: (i: Partial<Insets>) => ((insets = { ...insets, ...i }), insetsChanged.forEach((cb) => cb(insets))),
     /** The fake backend itself (tests read and write it directly). */
     api,

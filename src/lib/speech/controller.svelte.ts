@@ -18,6 +18,12 @@ export interface SpeechDeps {
   synth?: SpeechSynthesis | null;
   Utterance?: typeof SpeechSynthesisUtterance;
   storage?: SpeechStorage | null;
+  /** Native backends (Android): resolves when the voices are loaded (needs the core), called by `init`. */
+  ready?: () => Promise<void>;
+  /** Utterances kept queued in the backend (default 1; native backends keep more so speech survives a throttled webview). */
+  ahead?: number;
+  /** Playback changed outside the app (lock screen, notification, audio focus, sleep timer); returns an unsubscribe. */
+  remote?: (cb: (r: { action: string; reason?: string | null }) => void) => () => void;
 }
 
 export const RATE_MIN = 0.5;
@@ -74,11 +80,16 @@ export class SpeechController {
   #retries = 0;
   #listeners: (() => void)[] = [];
   #previewed = false; // a preview cancelled the paused utterance: resume re-speaks the sentence
+  #deps: SpeechDeps;
+  #ahead: number;
+  #unRemote: (() => void) | null = null;
 
   constructor(deps: SpeechDeps = {}) {
     this.#synth = deps.synth !== undefined ? deps.synth : typeof speechSynthesis !== 'undefined' ? speechSynthesis : null;
     this.#Utterance = deps.Utterance ?? (typeof SpeechSynthesisUtterance !== 'undefined' ? SpeechSynthesisUtterance : null);
     this.#storage = deps.storage ?? null;
+    this.#deps = deps;
+    this.#ahead = deps.ahead ?? 1;
     this.available = !!this.#synth && !!this.#Utterance;
     if (this.#synth) {
       const refresh = () => this.#loadVoices();
@@ -96,6 +107,13 @@ export class SpeechController {
   /** Load the saved voice and rate. Call once at boot (after the core is up). */
   async init(): Promise<void> {
     try {
+      await this.#deps.ready?.();
+      this.#loadVoices();
+      this.#bindRemote();
+    } catch {
+      /* no native voices: the defaults below still apply */
+    }
+    try {
       const s = await this.#storage?.load();
       if (s && typeof s === 'object') {
         if (typeof s.rate === 'number') this.rate = clamp(s.rate, RATE_MIN, RATE_MAX);
@@ -105,6 +123,18 @@ export class SpeechController {
     } catch {
       /* defaults */
     }
+  }
+
+  /** Mirror what the lock screen / notification / system did to native playback (native already acted; these are idempotent). */
+  #bindRemote(): void {
+    if (this.#unRemote || !this.#deps.remote) return;
+    this.#unRemote = this.#deps.remote((r) => {
+      if (r.action === 'pause') this.pause();
+      else if (r.action === 'resume') this.resume();
+      else if (r.action === 'next') this.nextSentence();
+      else if (r.action === 'prev') this.prevSentence();
+      else if (r.action === 'stop') this.stop();
+    });
   }
 
   // ---- voices ------------------------------------------------------------------------------
@@ -178,6 +208,7 @@ export class SpeechController {
   /** Start reading at `from` (default: the engine's current position). */
   start(engine: SpeechEngine, opts: { from?: Locator; lang?: string | null } = {}): void {
     this.stop();
+    this.#bindRemote();
     if (!this.available) {
       this.error = "This system can't read aloud.";
       return;
@@ -277,7 +308,7 @@ export class SpeechController {
     if (this.#pumping || this.#done || !this.#iter) return;
     this.#pumping = true;
     try {
-      while (!this.#done && run === this.#run && this.#chunks.length - Math.max(this.#playing, 0) < AHEAD) {
+      while (!this.#done && run === this.#run && this.#chunks.length - Math.max(this.#playing, 0) < Math.max(AHEAD, this.#ahead + 1)) {
         const r = await this.#iter!.next();
         if (run !== this.#run) return;
         if (r.done) this.#done = true;
@@ -299,7 +330,7 @@ export class SpeechController {
 
   /** Keep the next utterance queued behind the current one (no gap between sentences). */
   #fill(): void {
-    while (this.state !== 'idle' && this.#queuedTo + 1 < this.#chunks.length && this.#queuedTo - this.#playing < 1) this.#enqueue(this.#queuedTo + 1);
+    while (this.state !== 'idle' && this.#queuedTo + 1 < this.#chunks.length && this.#queuedTo - this.#playing < this.#ahead) this.#enqueue(this.#queuedTo + 1);
   }
 
   #enqueue(i: number): void {
@@ -464,6 +495,8 @@ export class SpeechController {
 
   dispose(): void {
     this.stop();
+    this.#unRemote?.();
+    this.#unRemote = null;
     clearTimeout(this.#saveTimer);
     this.#listeners.forEach((f) => f());
     this.#listeners = [];

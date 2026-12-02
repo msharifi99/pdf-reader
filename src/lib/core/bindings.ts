@@ -43,6 +43,41 @@ export const commands = {
 	androidVolumeKeys: (enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("android_volume_keys", { enabled }, options),
 	/**  Send the app to the background (what back does when nothing is left to close). The app keeps running. */
 	androidExitToHome: (options?: InvokeOptions) => __TAURI_INVOKE<null>("android_exit_to_home", undefined, options),
+	/**
+	 *  Window background, system bar icon brightness and navigation-bar colour (DESIGN 2.7). Call on every theme change and
+	 *  whenever a sheet/scrim opens or closes.
+	 */
+	androidSystemBars: (bars: SystemBars, options?: InvokeOptions) => __TAURI_INVOKE<null>("android_system_bars", { bars }, options),
+	/**
+	 *  Reader immersive mode: hide (or show) the system bars; a swipe from the edge reveals them transiently. `keep_status_bar`
+	 *  hides only the navigation bar ("Show status bar" setting).
+	 */
+	androidImmersive: (on: boolean, keepStatusBar: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("android_immersive", { on, keepStatusBar }, options),
+	/**
+	 *  Let the frontend handle back (true, default) or hand it to the system (false: its back-to-home animation, the app goes
+	 *  to the background). Use false when there is nothing left to close.
+	 */
+	androidBackIntercept: (enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("android_back_intercept", { enabled }, options),
+	/**  A haptic tick (the system "Touch feedback" setting is respected). Call sparingly (DESIGN 2.10). */
+	androidHaptic: (kind: HapticKind, options?: InvokeOptions) => __TAURI_INVOKE<null>("android_haptic", { kind }, options),
+	/**  Follow the system's rotation, or lock/force an orientation. */
+	androidOrientation: (mode: OrientationMode, options?: InvokeOptions) => __TAURI_INVOKE<null>("android_orientation", { mode }, options),
+	/**  The Android share sheet. */
+	androidShare: (request: ShareRequest, options?: InvokeOptions) => __TAURI_INVOKE<null>("android_share", { request }, options),
+	/**  The speech engine's voices, and whether read-aloud is available at all. */
+	androidTtsInfo: (options?: InvokeOptions) => __TAURI_INVOKE<TtsInfo>("android_tts_info", undefined, options),
+	/**  Queue an utterance for native read-aloud. The first one starts the foreground service and the media notification. */
+	androidTtsSpeak: (utterance: TtsUtterance, options?: InvokeOptions) => __TAURI_INVOKE<null>("android_tts_speak", { utterance }, options),
+	/**  Stop speaking, drop the queue and end the read-aloud session. */
+	androidTtsCancel: (options?: InvokeOptions) => __TAURI_INVOKE<null>("android_tts_cancel", undefined, options),
+	/**  Pause: the unfinished utterances are kept and the interrupted one restarts on resume. */
+	androidTtsPause: (options?: InvokeOptions) => __TAURI_INVOKE<null>("android_tts_pause", undefined, options),
+	/**  Resume after `android_tts_pause`. */
+	androidTtsResume: (options?: InvokeOptions) => __TAURI_INVOKE<null>("android_tts_resume", undefined, options),
+	/**  Title and subtitle of the media notification / lock screen (book title, chapter). */
+	androidTtsMeta: (title: string, subtitle: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("android_tts_meta", { title, subtitle }, options),
+	/**  Sleep timer: stop reading aloud in `minutes` (None or 0 clears it). Fires `TtsRemote { action: "stop", reason: "sleep" }`. */
+	androidTtsSleep: (minutes: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("android_tts_sleep", { minutes }, options),
 	/**  The window's webview finished writing what it had pending. */
 	flushDone: (options?: InvokeOptions) => __TAURI_INVOKE<void>("flush_done", undefined, options),
 	/**  Open a book in its own window (or focus the window that already shows it). Returns the label. */
@@ -157,6 +192,7 @@ export const commands = {
 
 /** Events */
 export const events = {
+	backGesture: makeEvent<BackGesture, BackGesture>("back-gesture"),
 	backPressed: makeEvent<BackPressed, BackPressed>("back-pressed"),
 	backupRestored: makeEvent<BackupRestored, BackupRestored>("backup-restored"),
 	downloadProgress: makeEvent<DownloadProgress, DownloadProgress>("download-progress"),
@@ -171,6 +207,8 @@ export const events = {
 	progressMoved: makeEvent<ProgressMoved, ProgressMoved>("progress-moved"),
 	settingsChanged: makeEvent<SettingsChanged, SettingsChanged>("settings-changed"),
 	syncStatus: makeEvent<SyncStatus, SyncStatus>("sync-status"),
+	ttsEvent: makeEvent<TtsEvent, TtsEvent>("tts-event"),
+	ttsRemote: makeEvent<TtsRemote, TtsRemote>("tts-remote"),
 	volumeKey: makeEvent<VolumeKey, VolumeKey>("volume-key"),
 };
 
@@ -202,6 +240,19 @@ export type AnnotationWithBook = {
 	annotation: Annotation,
 	bookTitle: string,
 	bookAuthor: string,
+};
+
+/**
+ *  Predictive back (Android 13+): the back gesture's progress, so the topmost layer can animate (DESIGN 3.5). A `commit`
+ *  is always followed by `BackPressed`, which is what closes the layer; `cancel` means the layer springs back.
+ */
+export type BackGesture = {
+	/**  "start" | "progress" | "cancel" | "commit" */
+	phase: string,
+	/**  0..1 (1 on commit, 0 on cancel) */
+	progress: number | null,
+	/**  Which edge the swipe started from: "left" | "right" */
+	edge: string,
 };
 
 /**
@@ -314,6 +365,20 @@ export type ErrorCode = "NotFound" | "Unsupported" | "Corrupt" | "Io" | "Db" | "
 export type FlushRequest = boolean;
 
 export type Format = "pdf" | "epub" | "mobi" | "azw3" | "fb2" | "fbz" | "cbz" | "cbr" | "image";
+
+export type HapticKind = 
+/**  A slider/scrubber detent, a text-size step (CLOCK_TICK) */
+"tick" | 
+/**  A light confirmation click (CONTEXT_CLICK) */
+"click" | 
+/**  Long-press (LONG_PRESS) */
+"heavy" | 
+/**  A highlight was created, a bookmark toggled (CONFIRM; CONTEXT_CLICK before Android 11) */
+"confirm" | 
+/**  Wrong password, failed action (REJECT; nothing before Android 11) */
+"reject" | 
+/**  A selection handle snapped to a word boundary (TEXT_HANDLE_MOVE) */
+"handle";
 
 /**  Core -> indexer window: `paused` is true while the user is reading. */
 export type IndexControl = {
@@ -447,6 +512,12 @@ export type OpenedDocument = {
 	created: boolean,
 };
 
+export type OrientationMode = 
+/**  Follow the system's auto-rotate */
+"system" | 
+/**  Keep the current orientation */
+"lock" | "portrait" | "landscape";
+
 /**  A folder the user granted access to (Android tree URI) and a readable name for it. */
 export type PickedFolder = {
 	uri: string,
@@ -479,6 +550,18 @@ export type SettingsChanged = {
 	value: Json,
 };
 
+/**
+ *  What to hand to the Android share sheet: `text`, or a file (`path`, inside the app's storage), or `text` saved as a
+ *  file named `filename` (e.g. "highlights.md").
+ */
+export type ShareRequest = {
+	text?: string | null,
+	path?: string | null,
+	mime?: string | null,
+	title?: string | null,
+	filename?: string | null,
+};
+
 export type SortKey = "recent" | "added" | "title" | "author" | "progress";
 
 export type Status = "unread" | "reading" | "finished";
@@ -498,12 +581,74 @@ export type SyncStatus = {
 	via: string | null,
 };
 
+/**  System bars and window colours. Every field is optional: send only what changes. */
+export type SystemBars = {
+	/**  The theme's `--bg` as "#rrggbb": paints the window and webview now and before the webview paints at the next cold start. */
+	background?: string | null,
+	/**  "dark" icons for light backgrounds, "light" icons for dark ones. */
+	statusIcons?: string | null,
+	navIcons?: string | null,
+	/**  "#rrggbb" or "#rrggbbaa" behind the navigation buttons (3-button navigation). Omit to leave it; "" = transparent. */
+	navColor?: string | null,
+};
+
 export type TextHit = {
 	bookId: string,
 	bookTitle: string,
 	locator: Json,
 	/**  Snippet with `<mark>..</mark>` around matches; everything else is plain text. */
 	snippet: string,
+};
+
+/**  Read-aloud progress of one utterance (the `id` given to `android_tts_speak`). */
+export type TtsEvent = {
+	/**  "start" | "range" (a word is being spoken: `start..end` are UTF-16 offsets into the utterance text) | "end" | "error" */
+	event: string,
+	id: string,
+	start: number,
+	end: number,
+	/**  For "error": a Web-Speech-style code ("synthesis-failed") */
+	error: string,
+};
+
+export type TtsInfo = {
+	/**  False when no speech engine is installed/usable. */
+	available: boolean,
+	voices: TtsVoice[],
+};
+
+/**
+ *  The user (lock screen, notification, headset) or the system (audio focus, headphones unplugged, sleep timer) changed
+ *  playback natively. Native playback already reacted; the frontend must follow with its own state.
+ */
+export type TtsRemote = {
+	/**  "pause" | "resume" | "next" | "prev" | "stop" */
+	action: string,
+	/**  "sleep" for a sleep-timer stop */
+	reason: string | null,
+};
+
+/**  One utterance for the native queue. Utterances play in the order they were sent. */
+export type TtsUtterance = {
+	id: string,
+	text: string,
+	/**  Engine voice name (`TtsVoice.uri`); None = by `lang`, else the engine default. */
+	voice: string | null,
+	lang: string | null,
+	/**  1 = normal */
+	rate: number | null,
+	pitch: number | null,
+};
+
+export type TtsVoice = {
+	/**  The engine's voice name (stable id). */
+	uri: string,
+	name: string,
+	/**  BCP-47 */
+	lang: string,
+	/**  Works offline */
+	local: boolean,
+	isDefault: boolean,
 };
 
 /**  A volume key was pressed while `android_volume_keys(true)` is on (the system volume does not change). */
