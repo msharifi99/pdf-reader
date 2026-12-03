@@ -8,10 +8,6 @@ async fn main() -> std::io::Result<()> {
     let data = std::env::var("QUIRE_DATA").unwrap_or_else(|_| "/data".into());
     let bind = std::env::var("QUIRE_BIND").unwrap_or_else(|_| "0.0.0.0:8080".into());
     let admin_token = std::env::var("QUIRE_ADMIN_TOKEN").ok().filter(|t| !t.trim().is_empty());
-    if admin_token.as_ref().is_some_and(|t| t.len() < 16) {
-        eprintln!("QUIRE_ADMIN_TOKEN must be at least 16 characters");
-        std::process::exit(2);
-    }
     if admin_token.is_none() {
         eprintln!("QUIRE_ADMIN_TOKEN is not set: the web UI and pairing are off");
     }

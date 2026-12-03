@@ -10,7 +10,7 @@ The Remote Library hub from [docs/sync/PRD.md](../docs/sync/PRD.md). A Cargo wor
 
 ```sh
 cargo test --workspace                       # fixtures, convergence property test, server integration tests
-QUIRE_DATA=./data QUIRE_BIND=127.0.0.1:8080 QUIRE_ADMIN_TOKEN=<16+ chars> cargo run -p quire-server
+QUIRE_DATA=./data QUIRE_BIND=127.0.0.1:8080 QUIRE_ADMIN_TOKEN=<token> cargo run -p quire-server
 docker build -t quire-server . && docker run -p 8080:8080 -e QUIRE_ADMIN_TOKEN=<token> -v quire-data:/data quire-server
 ```
 
