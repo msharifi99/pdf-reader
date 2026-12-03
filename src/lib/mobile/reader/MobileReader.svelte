@@ -70,6 +70,7 @@
   // orientation's cutout stays as a gap beside the page).
   let latched = $state({ top: 24, left: 0, right: 0 });
   let settling = false;
+  let settleTimer = 0;
   const latch = () => {
     const i = platform.insets;
     latched = { top: Math.max(24, i.top), left: i.left, right: i.right };
@@ -79,7 +80,8 @@
     untrack(() => {
       latch();
       settling = true;
-      setTimeout(() => (settling = false), 1000);
+      clearTimeout(settleTimer); // a quick second rotation must not be cut short by the first one's timer
+      settleTimer = window.setTimeout(() => (settling = false), 1000);
     });
   });
   $effect(() => {

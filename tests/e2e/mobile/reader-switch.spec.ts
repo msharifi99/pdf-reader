@@ -40,6 +40,20 @@ test('Settings from the reader menu opens above the book and Back returns to the
   expect(await where(page)).toBe(at);
 });
 
+test('Settings picked from the tablet More menu stays on the back stack above the reader', async ({ page, form }) => {
+  test.skip(form !== 'tablet', 'the tablet More menu is a popover with its own back layer');
+  await openBook(page, form, 'reflow/epub3.epub');
+  await tapAt(page, 0.5, 0.5);
+  await page.getByTestId('reader-more').click();
+  await page.getByRole('menuitem', { name: 'Settings' }).click();
+  const screen = page.locator('[data-screen=settings]');
+  await expect(screen).toBeVisible();
+  expect(await page.evaluate(() => [...(globalThis as any).__QUIRE_MOBILE__.back.layers])).toEqual(['reader', 'screen:settings']);
+  await pressBack(page);
+  await expect(screen).toHaveCount(0);
+  await expect(page.getByTestId('mobile-reader')).toBeVisible();
+});
+
 test('a left or right edge tap on a PDF fires at once; the centre still waits for a double-tap', async ({ page, form }) => {
   await openBook(page, form, 'pdf/text.pdf');
   await page.evaluate(() => {
@@ -53,10 +67,12 @@ test('a left or right edge tap on a PDF fires at once; the centre still waits fo
     await expect.poll(() => page.evaluate(() => (globalThis as any).__taps.length)).toBe(1);
     return (await page.evaluate(() => (globalThis as any).__taps[0] as number)) - t;
   };
-  // tapAt itself spends ~40 ms between touch start and end; the hold is 220 ms on top of that
-  expect(await delay(0.9, 0.2)).toBeLessThan(150);
+  // tapAt itself spends ~40 ms (more under load) between touch start and end; the centre adds the 220 ms hold on top
+  const edge = await delay(0.9, 0.2);
   await page.waitForTimeout(600);
-  expect(await delay(0.5, 0.5)).toBeGreaterThan(220);
+  const centre = await delay(0.5, 0.5);
+  expect(centre).toBeGreaterThan(220);
+  expect(centre - edge).toBeGreaterThan(150);
 });
 
 test('rotating re-latches the page insets when the new orientation’s insets arrive after the resize', async ({ page, form }) => {

@@ -33,6 +33,10 @@ interface Layer {
 
 // raw: layers are compared by identity (a deep $state would hand back proxies)
 let stack = $state.raw<Layer[]>([]);
+// The truth for push/remove/handle. Reading `stack` from an effect teardown can see the value from before the current
+// batch, so a layer pushed in the same tick (a menu item that opens Settings) was lost when the menu's layer was removed.
+let items: Layer[] = [];
+const set = (next: Layer[]) => untrack(() => (stack = items = next)); // untracked: layers are pushed from effects
 let root: (() => boolean) | null = null;
 let rootActive = $state<() => boolean>(() => false);
 const counters = $state({ exits: 0 });
@@ -41,19 +45,17 @@ export const back = {
   /** Register an open layer. `close` must close it (back pressed); the returned function only unregisters it. */
   push(id: string, close: () => void, opts: { gesture?: GestureHandler } = {}): () => void {
     const layer: Layer = { id, close, gesture: opts.gesture };
-    // untracked: layers are pushed from effects, which must not come to depend on the stack
-    untrack(() => (stack = [...stack, layer]));
-    return () =>
-      untrack(() => {
-        if (stack.includes(layer)) stack = stack.filter((l) => l !== layer);
-      });
+    set([...items, layer]);
+    return () => {
+      if (items.includes(layer)) set(items.filter((l) => l !== layer));
+    };
   },
   /** Close the top layer. Returns false when there was nothing to close. */
   handle(): boolean {
     if (closeTopLayer()) return true;
-    const top = untrack(() => stack[stack.length - 1]);
+    const top = items[items.length - 1];
     if (top) {
-      untrack(() => (stack = stack.slice(0, -1)));
+      set(items.slice(0, -1));
       top.close();
       return true;
     }
@@ -89,7 +91,7 @@ export function systemBack(): void {
 let target: Layer | null = null;
 export function onBackGesture(g: BackGesture): void {
   const edge = g.edge === 'right' ? 'right' : 'left';
-  if (g.phase === 'start') target = domLayerOpen() || overlays.any ? null : (stack[stack.length - 1] ?? null);
+  if (g.phase === 'start') target = domLayerOpen() || overlays.any ? null : (items[items.length - 1] ?? null);
   else if (g.phase === 'progress') target?.gesture?.('progress', Math.max(0, Math.min(1, g.progress ?? 0)), edge);
   else if (g.phase === 'cancel') {
     target?.gesture?.('cancel', 0, edge);
