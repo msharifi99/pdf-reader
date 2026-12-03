@@ -11,6 +11,7 @@
   import type { Annotator } from './controller.svelte';
   import { COLOR_LABEL, highlightColors, passage, type Ann, type HighlightColor } from './model';
   import NoteEditor from './NoteEditor.svelte';
+  import { platform } from '../platform/platform.svelte';
 
   let { ctl }: { ctl: Annotator } = $props();
 
@@ -117,7 +118,7 @@
   <div class="list" bind:this={list} data-keynav>
     {#if !all.length}
       <div class="empty">
-        <EmptyState icon="highlight" title="No highlights yet" description="Select text and press 1–4 to highlight it, N to add a note, or Ctrl+B to bookmark this page." />
+        <EmptyState icon="highlight" title="No highlights yet" description={platform.form === 'desktop' ? 'Select text and press 1–4 to highlight it, N to add a note, or Ctrl+B to bookmark this page.' : 'Select text and tap a colour to highlight it, or tap the bookmark to save this page.'} />
       </div>
     {:else if !shown.length}
       <p class="none">Nothing matches{#if filtered}. <button type="button" class="link" onclick={() => ((kind = 'all'), (colors = []), (q = ''))}>Show everything</button>{/if}</p>
