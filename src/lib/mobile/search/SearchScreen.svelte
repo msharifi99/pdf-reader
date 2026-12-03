@@ -247,7 +247,7 @@
       <h3>No matches for ‘{q}’</h3>
       {#if indexing}<p class="tabular">Text search covers {indexProgress.done} of {indexProgress.total} books. The rest are being indexed.</p>{/if}
     </div>
-  {:else if twoCols && groups.length}
+  {:else if twoCols && groups.length && (books.length || notes.length)}
     <div class="cols">
       <div class="left">{@render bookResults()}</div>
       <div class="right">{@render textResults()}</div>
@@ -264,6 +264,8 @@
 
 <style>
   .screen { height: 100%; overflow-y: auto; padding-bottom: calc(var(--content-bottom, 0px) + 24px); }
+  /* tablets: rows and snippets keep a readable measure instead of running the width of a landscape screen */
+  .screen > :global(*) { max-width: 960px; margin-inline: auto; }
   .bar {
     position: sticky;
     top: 0;

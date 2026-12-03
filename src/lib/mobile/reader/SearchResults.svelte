@@ -4,6 +4,7 @@
   import { Spinner } from '../../ui';
   import { chapterIndexAt } from '../../reader/progress';
   import type { ReaderCtx } from './state.svelte';
+  import { lead, tail } from './snippet';
 
   let { r, onpick }: { r: ReaderCtx; onpick?: (i: number) => void } = $props();
   const s = $derived(r.session);
@@ -39,7 +40,7 @@
           <li>
             <button class="hit" class:current={i === f.index} aria-current={i === f.index} onclick={() => onpick?.(i)} data-testid="search-hit">
               <span class="where">{r.placeLabel(h.locator)}</span>
-              <span class="snip">{h.excerpt.before.replace(/^…/, '').slice(-60).trimStart()}<mark>{h.excerpt.match}</mark>{h.excerpt.after.replace(/…$/, '').slice(0, 120)}</span>
+              <span class="snip">{lead(h.excerpt.before)}<mark>{h.excerpt.match}</mark>{tail(h.excerpt.after)}</span>
             </button>
           </li>
         {/each}
@@ -71,13 +72,14 @@
   }
   ul { list-style: none; margin: 0; padding: 0; }
   .hit {
-    width: calc(100% - 16px);
-    margin: 0 8px;
+    /* text on the gutter like the headings; the press shape reaches 8 past it (§4) */
+    width: calc(100% - 2 * (var(--gutter) - 8px));
+    margin: 0 calc(var(--gutter) - 8px);
     min-height: var(--row-3, 88px);
     display: grid;
     align-content: center;
     gap: 4px;
-    padding: 8px 12px;
+    padding: 8px;
     text-align: left;
     border-radius: var(--radius-sm);
   }

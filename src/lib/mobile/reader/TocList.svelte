@@ -76,15 +76,16 @@
 
 <style>
   .toc { list-style: none; margin: 0; padding: 8px 0; }
-  .row { position: relative; display: flex; align-items: center; margin: 0 8px; border-radius: var(--radius-sm); }
+  /* row text on the gutter (like the sheet's title and tabs); the press shape reaches 8 past it (§4) */
+  .row { position: relative; display: flex; align-items: center; margin: 0 calc(var(--gutter) - 8px); border-radius: var(--radius-sm); }
   .pick {
     flex: 1;
     min-width: 0;
-    min-height: 44px;
+    min-height: var(--touch);
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 0 12px 0 calc(12px + var(--depth) * 20px);
+    padding: 0 8px 0 calc(8px + var(--depth) * 20px);
     font-size: var(--text-sm);
     color: var(--muted);
     text-align: left;
@@ -98,7 +99,7 @@
   .here::before {
     content: '';
     position: absolute;
-    left: 4px;
+    left: 1px;
     top: 12px;
     bottom: 12px;
     width: 3px;

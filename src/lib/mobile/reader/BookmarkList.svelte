@@ -74,13 +74,13 @@
 <style>
   .list { list-style: none; margin: 0; padding: 8px 0; }
   .row {
-    width: calc(100% - 16px);
-    margin: 0 8px;
+    width: calc(100% - 2 * (var(--gutter) - 8px));
+    margin: 0 calc(var(--gutter) - 8px);
     min-height: 72px;
     display: flex;
     align-items: center;
     gap: 16px;
-    padding: 0 12px;
+    padding: 0 8px;
     text-align: left;
     border-radius: var(--radius-sm);
   }
