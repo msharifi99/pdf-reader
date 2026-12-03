@@ -189,9 +189,10 @@ export class TapResolver {
   ) {}
 
   /** `fire` emits the tap. Returns true if the tap was consumed as a double-tap. */
-  page(pointer: 'touch' | 'pen' | 'mouse', cx: number, cy: number, fire: () => void): boolean {
+  page(pointer: 'touch' | 'pen' | 'mouse', cx: number, cy: number, fire: () => void, hold = true): boolean {
     const o = this.opts();
-    if (pointer === 'mouse' || !o.doubleTapZoom) {
+    // a tap the host says can never be half of a double-tap fires at once (unless one is already pending)
+    if (pointer === 'mouse' || !o.doubleTapZoom || (!hold && !this.timer)) {
       fire();
       return false;
     }

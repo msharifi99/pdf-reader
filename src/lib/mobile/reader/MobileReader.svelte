@@ -65,14 +65,26 @@
   const P = $derived(prefs());
 
   // The page is laid out once with the insets it had at open (bars shown), and never again when they hide or show
-  // (§2.6): latch them, and re-latch only when the orientation changes.
+  // (§2.6): latch them, and re-latch only when the orientation changes. The native insets for the new orientation arrive
+  // a moment after the resize, so the latch also follows them for a short while after a rotation (else the old
+  // orientation's cutout stays as a gap beside the page).
   let latched = $state({ top: 24, left: 0, right: 0 });
+  let settling = false;
+  const latch = () => {
+    const i = platform.insets;
+    latched = { top: Math.max(24, i.top), left: i.left, right: i.right };
+  };
   $effect(() => {
     void platform.orientation;
     untrack(() => {
-      const i = platform.insets;
-      latched = { top: Math.max(24, i.top), left: i.left, right: i.right };
+      latch();
+      settling = true;
+      setTimeout(() => (settling = false), 1000);
     });
+  });
+  $effect(() => {
+    void platform.insets;
+    if (settling) untrack(latch);
   });
 
   function requestPassword(retry: boolean): Promise<string | null> {
@@ -149,7 +161,7 @@
 
   function wireEngine() {
     const e = session.engine!;
-    const turn = () => ({ ...DEFAULT_TOUCH, turnAnimation: (settings.value.pageAnimations && P.pageTurn !== 'none' && !reducedMotion() ? 'slide' : 'none') as 'slide' | 'none', doubleTapZoom: P.doubleTapZoom, turnMs: P.pageTurn === 'fade' ? 150 : 200 });
+    const turn = () => ({ ...DEFAULT_TOUCH, turnAnimation: (settings.value.pageAnimations && P.pageTurn !== 'none' && !reducedMotion() ? 'slide' : 'none') as 'slide' | 'none', doubleTapZoom: P.doubleTapZoom, holdTap: (x: number, y: number) => zoomed() || tapAction(x, y, P.tapZones, P.mirrorTapZones, session.direction === 'rtl') === 'chrome', turnMs: P.pageTurn === 'fade' ? 150 : 200 });
     e.setTouchOptions?.(turn());
     let wasSelected = false;
     cleanups.push(
@@ -226,6 +238,11 @@
       interacted();
       void commands.execute(dir === 'down' ? 'reader.nextPage' : 'reader.prevPage');
     });
+  });
+
+  // starting auto-scroll from the More menu leaves the chrome up, and the chrome covers the pill
+  $effect(() => {
+    if (tools.auto === 'running') untrack(() => (r.chrome = false));
   });
 
   // ---- system bars: immersive while the chrome is hidden (§2.7) ------------------------------------------------------

@@ -1035,7 +1035,7 @@ export class PdfEngine implements Engine {
       const px = e.clientX - t.left;
       const py = e.clientY - t.top;
       const fire = () => this.emit('tap', { x: px / Math.max(1, t.width), y: py / Math.max(1, t.height), px, py, hit, pointerType: type });
-      if (hit === 'page') this.tapper.page(type, e.clientX, e.clientY, fire);
+      if (hit === 'page') this.tapper.page(type, e.clientX, e.clientY, fire, this.touchOpts.holdTap?.(px / Math.max(1, t.width), py / Math.max(1, t.height)) ?? true);
       else fire();
     };
     const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;

@@ -406,6 +406,8 @@ export interface TouchOptions {
   doubleTapZoom: boolean;
   /** ms to wait for a second tap. Default 220. */
   doubleTapDelay: number;
+  /** Asked per page tap with its position as a 0..1 fraction of the page area: false fires `tap` at once instead of waiting for a second tap. Default: always wait. */
+  holdTap?: (x: number, y: number) => boolean;
   /** Zoom (relative to fit) a double-tap goes to. Default 2.5. */
   doubleTapScale: number;
   /** A swipe turns when dragged further than this fraction of the width... Default 0.25. */

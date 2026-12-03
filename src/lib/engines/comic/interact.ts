@@ -137,7 +137,7 @@ export function bindInteraction(root: HTMLElement, view: () => PageView | null, 
     if (k === 'mouse') return;
     const r = root.getBoundingClientRect();
     const f = (e.clientX - r.left) / Math.max(1, r.width);
-    host.pointer({ x: e.clientX - r.left, y: e.clientY - r.top, zone: f < 1 / 3 ? 'left' : f > 2 / 3 ? 'right' : 'center', button: 0 }, k, (fire) => taps.page(k, e.clientX, e.clientY, fire));
+    host.pointer({ x: e.clientX - r.left, y: e.clientY - r.top, zone: f < 1 / 3 ? 'left' : f > 2 / 3 ? 'right' : 'center', button: 0 }, k, (fire) => taps.page(k, e.clientX, e.clientY, fire, host.touchOptions().holdTap?.(f, (e.clientY - r.top) / Math.max(1, r.height)) ?? true));
   }, { signal });
 
   root.addEventListener('wheel', onWheel, { passive: false, signal });
