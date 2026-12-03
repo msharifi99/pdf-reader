@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
+import android.graphics.Color
 import android.graphics.Rect
 import android.view.ActionMode
 import android.view.KeyEvent
@@ -17,6 +18,7 @@ import android.webkit.WebView
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowInsetsControllerCompat
 
 class MainActivity : TauriActivity() {
   companion object {
@@ -63,6 +65,15 @@ class MainActivity : TauriActivity() {
       it.layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= 30) WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
     }
     enableEdgeToEdge()
+    // ...and the last theme's bar icons and navigation colour (enableEdgeToEdge follows the system theme, not Quire's)
+    getSharedPreferences("quire_native", MODE_PRIVATE).let { p ->
+      if (p.contains("statusLight")) WindowInsetsControllerCompat(window, window.decorView).let {
+        it.isAppearanceLightStatusBars = p.getBoolean("statusLight", false)
+        it.isAppearanceLightNavigationBars = p.getBoolean("navLight", false)
+      }
+      window.navigationBarColor = p.getInt("navColor", Color.TRANSPARENT)
+      if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+    }
     super.onCreate(savedInstanceState)
     onBackPressedDispatcher.addCallback(this, backCallback)
   }

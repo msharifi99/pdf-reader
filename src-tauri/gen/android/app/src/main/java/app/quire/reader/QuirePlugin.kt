@@ -212,9 +212,12 @@ class QuirePlugin(private val activity: Activity) : Plugin(activity) {
           w.setBackgroundDrawable(ColorDrawable(bg))
           webView?.setBackgroundColor(bg)
         }
-        if (status != null) c.isAppearanceLightStatusBars = status == "dark"
-        if (nav != null) c.isAppearanceLightNavigationBars = nav == "dark"
-        if (navRaw != null) w.navigationBarColor = navColor
+        // remembered for the next cold start (MainActivity.onCreate): the bars must match the theme before the webview runs
+        val e = prefs().edit()
+        if (status != null) { c.isAppearanceLightStatusBars = status == "dark"; e.putBoolean("statusLight", status == "dark") }
+        if (nav != null) { c.isAppearanceLightNavigationBars = nav == "dark"; e.putBoolean("navLight", nav == "dark") }
+        if (navRaw != null) { w.navigationBarColor = navColor; e.putInt("navColor", navColor) }
+        e.apply()
         if (Build.VERSION.SDK_INT >= 29) w.isNavigationBarContrastEnforced = false
       }
       invoke.resolve()
@@ -310,7 +313,15 @@ class QuirePlugin(private val activity: Activity) : Plugin(activity) {
         }
         if (file != null) {
           if (!file.exists()) throw java.io.FileNotFoundException(file.name)
-          val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", file)
+          // Only content:// URIs ever leave the app (file:// throws FileUriExposedException). A file outside the FileProvider roots
+          // (the books folder, a restored backup) is shared through a copy in cache/share.
+          val authority = "${activity.packageName}.fileprovider"
+          val uri = try {
+            FileProvider.getUriForFile(activity, authority, file)
+          } catch (_: IllegalArgumentException) {
+            val dir = File(activity.cacheDir, "share").also { it.mkdirs() }
+            FileProvider.getUriForFile(activity, authority, file.copyTo(File(dir, safeName(file.name)), overwrite = true))
+          }
           send.putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
           mime = mime ?: android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "application/octet-stream"
         } else if (text != null) {
