@@ -1090,6 +1090,10 @@ each line is measured, printed against the budget, and warns rather than fails.
 | Sync of a day's reading | ≤ 2 s LAN, ≤ 5 s tunnel (PRD) | same | sync log |
 | Idle reading, 1 h, chrome hidden | no timer firing more than once a second, no network, no indexing | — | Battery Historian / Perfetto |
 
+Measured on a Pixel 10 Pro (release build, 2026-12-03): cold start 104–182 ms; tap → first page of a 1,500-page PDF
+~455 ms (reopen) to ~625 ms (first open after launch), including the 300 ms open animation; page turn done in ~250 ms.
+The PDF line is over budget; the user accepted it as is.
+
 Rules that keep these true:
 - The reader chunk, pdf.js, foliate and libarchive stay lazy (desktop). The library is virtualised; cover thumbnails are
   WebP at 2× the tile size (≈ 240 × 360 for phones).
