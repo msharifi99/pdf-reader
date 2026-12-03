@@ -62,7 +62,7 @@ for (const theme of ['dark', 'solarized-light']) {
       await expect(page.getByTestId('settings-section-screen')).toHaveCount(0);
     }
     await page.getByTestId('sync-card').click();
-    await expect(page.getByTestId('sync-status')).toBeVisible();
+    await expect(page.getByTestId('sync-status').last()).toBeVisible();
     await shot('sync-status');
     await page.evaluate(() => (globalThis as any).__QUIRE_FAKE__.emitBack());
     await page.evaluate(() => (globalThis as any).__QUIRE_FAKE__.emitBack());

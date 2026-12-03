@@ -14,7 +14,12 @@ export async function boot(page: Page, form: string, theme?: string) {
   await page.goto(`/?form=${form}`);
   await expect(page.getByTestId('mobile-shell')).toBeVisible();
   if (theme) {
-    await page.evaluate((t) => (globalThis as any).__QUIRE__.settings.set('theme', t), theme);
+    // Android follows the system theme by default: a chosen theme stops that (as picking a tile does)
+    await page.evaluate((t) => {
+      const s = (globalThis as any).__QUIRE__.settings;
+      s.set('followSystem', false);
+      s.set('theme', t);
+    }, theme);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
   }
 }
