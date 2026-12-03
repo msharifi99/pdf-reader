@@ -1002,8 +1002,7 @@ with the same icons and a label.
 
 **Sync triggers on Android**: app start and every resume, network regained, book open and close, 5 s after a local change,
 every 10 min while the app is in the foreground, and the server's SSE stream while in the foreground on an unmetered
-network (disconnected in the background). In the background, a WorkManager job (every 6 h, network required, battery
-not low) pushes the outbox and pulls changes.
+network (disconnected in the background). Nothing runs while the app is closed (§11.4).
 
 ### 5.8 Toasts and undo (`Snackbar`)
 
@@ -1242,7 +1241,7 @@ Android release. Dropped = does not fit (why).
 | 7 | "Send to Library" folder | Adapted: per SAF folder switch | Same |
 | 8 | Drag files onto the web UI | n/a (server) | n/a |
 | 9 | No double uploads | Kept | Kept |
-| 10 | Large uploads resume | Kept (resumes on next foreground or by WorkManager; progress notification) | Kept |
+| 10 | Large uploads resume | Kept (resumes on next foreground; progress notification) | Kept |
 | 11 | Books added anywhere appear everywhere | Kept | Kept |
 | 12 | "On this Device" filter and "All" default, cloud badge and size | Kept ("On this phone") | Kept |
 | 13 | Opening a remote book downloads it with a cancelable bar; offline said plainly | Kept (§5.4.1) | Kept |
@@ -1314,18 +1313,16 @@ everywhere; no ALL-CAPS buttons (caps only in section labels).
 
 ---
 
-## 11. Open questions (the user's to decide)
+## 11. Decisions (settled by the user, 2026-12-03)
 
-1. **QR pairing.** Add a QR code (`quire://pair?server=…&code=…`) to the server web UI's pairing page so the phone can
-   pair by pointing its camera at the screen? It is a small server change outside this task.
-2. **Volume keys default.** Off (designed here, so the volume keys keep working as volume for people who don't expect
-   page turns) or on (what dedicated reading apps and the e-ink app do)?
-3. **Storage limit default** for automatic downloads on the phone: 4 GB (designed here), a share of free space, or no
-   limit?
-4. **Background sync.** A WorkManager job every 6 h (designed here) costs a little battery and keeps the phone current
-   before you open it; without it the phone syncs only while Quire is open. Keep it?
-5. **Distribution.** Sideloaded APK only (personal use, as the desktop skips code signing and stores), or also a Play
-   Store internal-testing track for automatic updates?
+1. **QR pairing: yes.** The server web UI's pairing page shows a QR code (`quire://pair?server=…&code=…`) next to the
+   typed code. The phone's Sync screen has **Scan QR code**, and scanning with the system camera opens Quire through the
+   `quire://pair` link; both fill the server and code and pair. Typing the code stays.
+2. **Volume keys default: off** (as designed).
+3. **Storage limit default: 4 GB** (as designed).
+4. **Background sync: no WorkManager job.** The phone syncs while Quire is open (start, resume, network regained, timer);
+   nothing runs while the app is closed.
+5. **Distribution: sideloaded APK only** (signed release APKs per ABI; see BUILD.md). No Play Store track.
 
 ---
 
