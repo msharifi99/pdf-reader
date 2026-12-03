@@ -1014,19 +1014,24 @@ export class Paginator extends HTMLElement {
             // previous column, there is an extra zero width rect in that column
             const rect = Array.from(rects)
                 .find(r => r.width > 0 && r.height > 0) || rects[0]
-            if (!rect) return
-            await this.#scrollToRect(rect, reason)
-            return
+            // QUIRE: a collapsed range in a text-less section (a cover) has no rect: fall through to the start of the section
+            // instead of leaving the container on the previous layout's page (the cover came out clipped or blank)
+            if (rect) {
+                await this.#scrollToRect(rect, reason)
+                return
+            }
+            if (this.#view?.document?.body?.textContent.trim()) return
         }
         // if anchor is a fraction
+        const fraction = typeof anchor === 'number' ? anchor : 0
         if (this.scrolled) {
-            await this.#scrollTo(anchor * this.viewSize, reason)
+            await this.#scrollTo(fraction * this.viewSize, reason)
             return
         }
         const { pages } = this
         if (!pages) return
         const textPages = pages - 2
-        const newPage = Math.round(anchor * (textPages - 1))
+        const newPage = Math.round(fraction * (textPages - 1))
         await this.#scrollToPage(newPage + 1, reason)
     }
     #getVisibleRange() {
