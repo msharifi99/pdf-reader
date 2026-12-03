@@ -59,20 +59,22 @@ test('a left or right edge tap on a PDF fires at once; the centre still waits fo
   await page.evaluate(() => {
     const g = globalThis as any;
     g.__taps = [];
+    g.__up = 0;
+    // measured in the page from the finger lifting, so the test runner's own latency under load doesn't count
+    addEventListener('pointerup', () => (g.__up = performance.now()), true);
     g.__QUIRE_READER__.session.engine.on('tap', () => g.__taps.push(performance.now()));
   });
   const delay = async (fx: number, fy: number) => {
-    const t = await page.evaluate(() => ((globalThis as any).__taps.length = 0, performance.now()));
+    await page.evaluate(() => ((globalThis as any).__taps.length = 0));
     await tapAt(page, fx, fy);
     await expect.poll(() => page.evaluate(() => (globalThis as any).__taps.length)).toBe(1);
-    return (await page.evaluate(() => (globalThis as any).__taps[0] as number)) - t;
+    return page.evaluate(() => { const g = globalThis as any; return g.__taps[0] - g.__up; });
   };
-  // tapAt itself spends ~40 ms (more under load) between touch start and end; the centre adds the 220 ms hold on top
   const edge = await delay(0.9, 0.2);
   await page.waitForTimeout(600);
   const centre = await delay(0.5, 0.5);
-  expect(centre).toBeGreaterThan(220);
-  expect(centre - edge).toBeGreaterThan(150);
+  expect(edge).toBeLessThan(100);
+  expect(centre).toBeGreaterThan(200);
 });
 
 test('rotating re-latches the page insets when the new orientation’s insets arrive after the resize', async ({ page, form }) => {
