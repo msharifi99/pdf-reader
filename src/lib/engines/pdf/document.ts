@@ -1,6 +1,7 @@
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { EngineError } from '../types';
 import type { Anchor, BookHandle, BookMetadata, BookSource, Locator, OcrWord, OpenOptions, SearchHit, SearchOptions, TextChunk, TextRange, TextStreamOptions, TocEntry } from '../types';
+import { perfMark } from '../../core/perf';
 import { ByteLru } from './lru';
 import { PDF_TO_CSS, chapterIndex, type Size } from './layout';
 import { dataUrl, setupPdfjs } from './setup';
@@ -149,12 +150,18 @@ export class PdfDoc {
       throw failure ?? mapError(e);
     }
     const doc = new PdfDoc(pdf);
+    perfMark('pdf-loaded');
     try {
-      doc.est = await doc.info(0);
-      const [metadata, labels] = await Promise.all([doc.readMetadata(source), pdf.getPageLabels().catch(() => null)]);
+      // Everything the handle needs is asked at once: the worker answers them back to back instead of one round trip each.
+      const [est, [metadata, labels], , hasText] = await Promise.all([
+        doc.info(0),
+        Promise.all([doc.readMetadata(source), pdf.getPageLabels().catch(() => null)]),
+        doc.readToc().catch(() => {}),
+        doc.sampleHasText(),
+      ]);
+      doc.est = est;
+      perfMark('pdf-handle-data');
       if (labels && labels.length === doc.pageCount) doc.labels = labels;
-      await doc.readToc().catch(() => {});
-      const hasText = await doc.sampleHasText();
       metadata.cover = () => doc.cover();
       return {
         doc,
