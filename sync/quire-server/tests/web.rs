@@ -226,3 +226,17 @@ fn devices_report_downloads_and_backups_run_nightly() {
     let snap = rusqlite::Connection::open(kept[0].path()).unwrap();
     assert_eq!(snap.query_row("SELECT count(*) FROM books", [], |r| r.get::<_, i64>(0)).unwrap(), 2, "a working copy of the database");
 }
+
+#[test]
+fn the_pairing_page_shows_a_qr_with_the_address_the_browser_used() {
+    let s = start();
+    let cookie = s.login();
+    let (st, page) = status(agent().post(&format!("{}/pairing-codes", s.url)).set("Cookie", &cookie).set("X-Forwarded-Host", "quire.example.com").set("X-Forwarded-Proto", "https").call());
+    assert_eq!(st, 200, "{page}");
+    assert!(page.contains(r#"<div class="qr""#) && page.contains("<svg") && !page.contains("<?xml"), "an inline SVG QR code");
+    assert!(page.contains("scan the QR code"), "the hint mentions scanning");
+    assert!(page.contains(r#"href="quire://pair?server=https%3A%2F%2Fquire.example.com&amp;code="#), "the link the QR encodes: {page}");
+    // without a proxy: the Host header the browser sent, plain http
+    let (_, page) = status(agent().post(&format!("{}/pairing-codes", s.url)).set("Cookie", &cookie).call());
+    assert!(page.contains("<svg"));
+}

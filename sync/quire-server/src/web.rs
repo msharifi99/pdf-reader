@@ -70,6 +70,7 @@ button.danger{{background:#c0392b;color:#fff}}select{{font:inherit;background:tr
 button,input{{font:inherit}}button{{background:var(--accent);color:var(--bg);border:0;border-radius:6px;padding:6px 12px;cursor:pointer}}
 button.plain{{background:none;color:var(--accent);padding:4px 6px}}input{{background:transparent;color:inherit;border:1px solid var(--line);border-radius:6px;padding:5px 8px}}
 form{{display:inline}}.row{{display:flex;gap:8px;align-items:center;flex-wrap:wrap}}.box{{border:1px solid var(--line);border-radius:8px;padding:16px;margin:16px 0}}
+.pair{{display:flex;gap:24px;align-items:center;justify-content:space-between;flex-wrap:wrap}}.qr{{width:300px;max-width:100%;flex:none;line-height:0;border-radius:8px;overflow:hidden}}.qr svg{{width:100%;height:auto}}
 .err{{color:#c0392b}}@media (max-width:560px){{.hide-sm{{display:none}}}}
 </style></head><body><main>{body}</main>
 <script>document.querySelectorAll('time[data-ms]').forEach(t=>{{const m=+t.dataset.ms;if(m)t.textContent=new Date(m).toLocaleString()}})</script></body></html>"#
@@ -96,7 +97,26 @@ fn login_page(err: &str) -> Html<String> {
     ))
 }
 
-async fn devices_page(s: &Shared, code: Option<String>) -> Result<Html<String>, Error> {
+/// The address the browser used to reach this page (behind a proxy or tunnel: the forwarded host and scheme).
+fn origin(headers: &HeaderMap) -> String {
+    let first = |name: &str| headers.get(name).and_then(|v| v.to_str().ok()).and_then(|v| v.split(',').next()).map(str::trim).unwrap_or("");
+    let host = [first("x-forwarded-host"), first("host")].into_iter().find(|h| !h.is_empty()).unwrap_or("localhost");
+    let proto = if first("x-forwarded-proto").eq_ignore_ascii_case("https") { "https" } else { "http" };
+    format!("{proto}://{host}")
+}
+
+/// `quire://pair?server=<origin>&code=<code>` as an inline SVG: black on white with its quiet zone, in both page themes.
+fn pairing_qr(origin: &str, code: &str) -> String {
+    let enc: String = origin.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+    let link = format!("quire://pair?server={enc}&code={code}");
+    let open = format!(r#"<p class="small"><a href="{}">Open in Quire on this phone</a></p>"#, esc(&link));
+    let Ok(qr) = qrcode::QrCode::new(link.as_bytes()) else { return open };
+    let svg = qr.render::<qrcode::render::svg::Color>().min_dimensions(300, 300).dark_color(qrcode::render::svg::Color("#000")).light_color(qrcode::render::svg::Color("#fff")).build();
+    let svg = &svg[svg.find("<svg").unwrap_or(0)..]; // without the XML declaration
+    format!(r#"<div><div class="qr" role="img" aria-label="QR code with this server's address and the pairing code">{svg}</div>{open}</div>"#)
+}
+
+async fn devices_page(s: &Shared, headers: &HeaderMap, code: Option<String>) -> Result<Html<String>, Error> {
     type Row = (String, String, String, i64, Option<i64>, Option<i64>, i64, Option<i64>);
     let rows: Vec<Row> = s
         .db(|c| {
@@ -111,9 +131,10 @@ async fn devices_page(s: &Shared, code: Option<String>) -> Result<Html<String>, 
     let mut body = String::from("<h1>Devices</h1>");
     body += &match code {
         Some(c) => format!(
-            r#"<div class="box"><div class="muted">Pairing code, valid for 10 minutes and one Device:</div><div class="code">{}-{}</div><div class="muted">On the Device, open Settings › Sync and enter this server's address and the code.</div></div>"#,
+            r#"<div class="box pair"><div><div class="muted">Pairing code, valid for 10 minutes and one Device:</div><div class="code">{}-{}</div><div class="muted">On the Device, open Settings › Sync and scan the QR code, or enter this server's address and the code.</div></div>{}</div>"#,
             &c[..4],
-            &c[4..]
+            &c[4..],
+            pairing_qr(&origin(headers), &c)
         ),
         None => r#"<form method="post" action="/pairing-codes" class="box row"><button>Pair a Device</button><span class="muted">Creates a one-time code for Settings › Sync.</span></form>"#.into(),
     };
@@ -159,7 +180,7 @@ async fn devices(State(s): State<Shared>, headers: HeaderMap) -> Result<Response
     if web_user(&s, &headers).is_none() {
         return Ok(Redirect::to("/").into_response());
     }
-    Ok(devices_page(&s, None).await?.into_response())
+    Ok(devices_page(&s, &headers, None).await?.into_response())
 }
 
 #[derive(Deserialize)]
@@ -210,7 +231,7 @@ pub async fn create_code(s: &Shared, user: &'static str) -> Result<String, Error
 async fn new_code(State(s): State<Shared>, headers: HeaderMap) -> Result<Html<String>, Error> {
     let user = require(&s, &headers)?;
     let code = create_code(&s, user).await?;
-    devices_page(&s, Some(code)).await
+    devices_page(&s, &headers, Some(code)).await
 }
 
 #[derive(Deserialize)]
