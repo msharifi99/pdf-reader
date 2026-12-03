@@ -717,6 +717,17 @@ mod droid {
                     core.rescan_watched_folders();
                 }
             }
+            "link" => {
+                // quire://… deep link: travels like a launch file, the frontend tells it apart (shell/deeplink.ts)
+                if let Some(url) = ev.rest.get("url").and_then(|u| u.as_str()).filter(|u| u.len() < 2048) {
+                    let launch = app.state::<LaunchFiles>();
+                    if launch.1.load(Ordering::SeqCst) {
+                        let _ = OpenFiles(vec![url.to_string()]).emit_to(app, MAIN);
+                    } else {
+                        launch.0.lock().unwrap().push(url.to_string());
+                    }
+                }
+            }
             "open" => {
                 // a VIEW/SEND intent: import (copy already made by Kotlin), then hand the paths to the main window
                 let (app, core) = (app.clone(), core.clone());

@@ -190,6 +190,8 @@ pub fn run() {
         .plugin(tauri_plugin_window_state::Builder::default().with_filter(|label| label == session::MAIN).build());
     #[cfg(target_os = "android")]
     let builder_app = builder_app.plugin(android::init_plugin());
+    #[cfg(mobile)]
+    let builder_app = builder_app.plugin(tauri_plugin_barcode_scanner::init()); // pairing QR (DESIGN §5.7)
     builder_app
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())

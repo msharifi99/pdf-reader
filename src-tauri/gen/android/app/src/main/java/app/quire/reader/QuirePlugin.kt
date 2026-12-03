@@ -662,6 +662,12 @@ class QuirePlugin(private val activity: Activity) : Plugin(activity) {
   @Suppress("DEPRECATION")
   private fun handleIntent(intent: Intent?) {
     if (intent == null) return
+    // quire://pair?... : handed to the frontend as text (it validates and only prefills the form)
+    if (intent.action == Intent.ACTION_VIEW && intent.data?.scheme == "quire") {
+      push(JSObject().put("kind", "link").put("url", intent.dataString))
+      activity.intent = Intent() // don't replay it when the activity is recreated
+      return
+    }
     val uris = ArrayList<Uri>()
     when (intent.action) {
       Intent.ACTION_VIEW -> intent.data?.let { uris.add(it) }

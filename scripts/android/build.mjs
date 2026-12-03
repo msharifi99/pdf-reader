@@ -61,6 +61,28 @@ mkdirSync(join(assets, 'resources'), { recursive: true });
 writeFileSync(join(assets, 'tauri.conf.json'), JSON.stringify(conf));
 cpSync(join(tauri, 'resources/dictionary.sqlite'), join(assets, 'resources/dictionary.sqlite'));
 
+// Gradle needs every Tauri plugin that has an Android part. `tauri android build` writes these two git-ignored files; this
+// script skips the CLI, so add the plugins it hasn't listed yet (a new plugin crate shows up in `cargo metadata`).
+{
+  const meta = spawnSync('cargo', ['metadata', '--format-version', '1', '--manifest-path', join(tauri, 'Cargo.toml'), '--filter-platform', abis.x86_64.triple], { shell: win, encoding: 'utf8', maxBuffer: 1 << 28 });
+  if (meta.status !== 0) process.exit(meta.status ?? 1);
+  const settingsFile = join(droid, 'tauri.settings.gradle');
+  const buildFile = join(droid, 'app/tauri.build.gradle.kts');
+  let settings = readFileSync(settingsFile, 'utf8');
+  let build = readFileSync(buildFile, 'utf8');
+  for (const pkg of JSON.parse(meta.stdout).packages.filter((p) => p.name.startsWith('tauri-plugin-'))) {
+    const dir = join(pkg.manifest_path, '..', 'android');
+    if (!existsSync(dir) || settings.includes(`include ':${pkg.name}'`)) continue;
+    settings += `include ':${pkg.name}'
+project(':${pkg.name}').projectDir = new File(${JSON.stringify(dir)})
+`;
+    build = build.slice(0, build.lastIndexOf('}')) + `  implementation(project(":${pkg.name}"))\n}`;
+    console.log(`gradle: added ${pkg.name}`);
+  }
+  writeFileSync(settingsFile, settings);
+  writeFileSync(buildFile, build);
+}
+
 const gradlew = join(droid, win ? 'gradlew.bat' : 'gradlew');
 const skipRust = Object.values(abis).flatMap((a) => [`rustBuild${a.gradle}${P}`]).concat(`rustBuildUniversal${P}`).flatMap((t) => ['-x', t]);
 const unsigned = release && !existsSync(join(droid, 'keystore.properties')) && !process.env.QUIRE_KEYSTORE;

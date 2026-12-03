@@ -34,6 +34,13 @@
                 <!-- AndroidTV support -->
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
+            <!-- Pairing link from the server's Devices page (QR code): quire://pair?server=...&code=... Only prefills the form. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="quire" android:host="pair" />
+            </intent-filter>
             <!-- Open with Quire / Share to Quire: the book is copied into app storage, then opened. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
