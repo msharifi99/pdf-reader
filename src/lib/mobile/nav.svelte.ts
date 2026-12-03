@@ -13,6 +13,7 @@
  */
 import type { Component } from 'svelte';
 import { back, wide } from '../platform';
+import { app } from '../stores/app.svelte';
 
 export type Tab = 'library' | 'highlights' | 'search' | 'settings';
 type Loader = () => Promise<{ default: Component<any> }>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -83,7 +84,8 @@ const loadSync: Loader = () => import('./sync/SyncScreen.svelte');
 
 export function openSettings(section: string | null = null): void {
   nav.settingsSection = section;
-  if (wide()) return setTab('settings');
+  // over the reader the Settings tab would sit hidden underneath it: push it above instead (it pops back to the book)
+  if (wide() && app.view !== 'reader') return setTab('settings');
   if (nav.screens.some((s) => s.id === 'settings')) return;
   pushScreen('settings', loadSettings);
 }

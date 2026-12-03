@@ -219,14 +219,17 @@
   {/if}
 
   {#each nav.screens as s, i (s.key)}
-    <div class="screen" class:settling={peekOf(s.key).settling} style={screenPeek(peekOf(s.key).p)} inert={reading || i < nav.screens.length - 1} data-screen={s.id} in:axis out:axis>
+    <div class="screen" class:settling={peekOf(s.key).settling} style={screenPeek(peekOf(s.key).p)} inert={i < nav.screens.length - 1} data-screen={s.id} in:axis out:axis>
       {#await s.load() then m}<m.default {...s.props} />{/await}
     </div>
   {/each}
 
   {#if reading && app.book}
-    <div class="reader" class:settling={peekOf(READER).settling} style={readerPeek(peekOf(READER).p)} data-testid="reader-layer">
-      {#await loadReader() then m}<m.default bookId={app.book.id} />{/await}
+    <!-- keyed: opening another book (Open with, a link) replaces the reader, saving and disposing the old one -->
+    <div class="reader" class:settling={peekOf(READER).settling} style={readerPeek(peekOf(READER).p)} inert={nav.screens.length > 0} data-testid="reader-layer">
+      {#key app.book.id}
+        {#await loadReader() then m}<m.default bookId={app.book.id} />{/await}
+      {/key}
     </div>
   {/if}
 </div>
@@ -269,10 +272,11 @@
   .screen {
     position: absolute;
     inset: 0;
-    z-index: calc(var(--z-chrome) + 10);
+    z-index: calc(var(--z-sidebar) + 10); /* above the reader: Settings opens from its menu */
     background: var(--bg);
   }
   .wide .screen { left: calc(var(--rail-w) + var(--inset-left, 0px)); }
+  .wide.reading .screen { left: 0; --inset-left: unset; } /* the rail is hidden while reading */
   .settling { transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out), border-radius 160ms var(--ease-out); }
   .reader {
     position: absolute;
