@@ -599,6 +599,8 @@ class QuirePlugin(private val activity: Activity) : Plugin(activity) {
     invoke.resolve()
   }
 
+  private val treeLock = Any()
+
   /** Mirror the supported files of a tree into `dest` (new or changed ones only; nothing is deleted). */
   @Command fun syncTree(invoke: Invoke) {
     val a = invoke.getArgs()
@@ -607,7 +609,8 @@ class QuirePlugin(private val activity: Activity) : Plugin(activity) {
       try {
         val tree = Uri.parse(a.getString("uri"))
         val dest = File(a.getString("dest"))
-        copied = walk(tree, DocumentsContract.getTreeDocumentId(tree), dest, 0)
+        // one sync at a time: the picker's import and the resume rescan can overlap and would fight over the same .part files
+        copied = synchronized(treeLock) { walk(tree, DocumentsContract.getTreeDocumentId(tree), dest, 0) }
       } catch (e: Exception) {
         android.util.Log.w("Quire", "syncTree: $e")
       }
@@ -647,6 +650,7 @@ class QuirePlugin(private val activity: Activity) : Plugin(activity) {
         tmp.renameTo(target)
         n++
       } catch (e: Exception) {
+        android.util.Log.w("Quire", "syncTree: $name: $e")
         tmp.delete()
       }
     }
