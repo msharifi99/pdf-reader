@@ -15,6 +15,8 @@ export class ReadingTools {
   ruler = $state(false);
   /** band top, px from the stage top */
   rulerTop = $state(160);
+  /** set by the mounted Ruler: moves the band onto whole lines of text */
+  snapRuler: (() => void) | null = null;
   auto = $state<'off' | 'running' | 'paused'>('off');
   /** HUD visible until this time (ms, performance.now) */
   hudUntil = $state(0);
@@ -33,6 +35,11 @@ export class ReadingTools {
 
   get scrolled(): boolean {
     return this.#session.flow === 'scrolled';
+  }
+  /** the documents the engine shows in iframes (EPUB sections), for the ruler's line snapping */
+  frameDocs(): Document[] {
+    const e = this.#session.engine as { getContents?: () => { doc: Document }[] } | null;
+    return e?.getContents?.().map((c) => c.doc) ?? [];
   }
   get rulerHeight(): number {
     return settings.value.reader.rulerHeight;

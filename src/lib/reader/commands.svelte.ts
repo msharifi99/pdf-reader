@@ -57,11 +57,17 @@ export function registerReaderCommands(c: ReaderContext): () => void {
     if (tools.ruler) {
       // paginated with the ruler: the band walks down the page, then the page turns
       const h = viewport();
-      const step = tools.rulerHeight * 0.85;
+      const step = tools.snapRuler ? tools.rulerHeight : tools.rulerHeight * 0.85; // a snapped band steps to the next lines exactly
       const next = tools.rulerTop + dir * step;
-      if (next >= 40 && next + tools.rulerHeight <= h - 24) return void (tools.rulerTop = next);
+      if (next >= 40 && next + tools.rulerHeight <= h - 24) {
+        tools.rulerTop = next;
+        return void tools.snapRuler?.();
+      }
       const moved = await (dir > 0 ? e.next() : e.prev());
-      if (moved) tools.rulerTop = dir > 0 ? 48 : Math.max(48, h - 24 - tools.rulerHeight);
+      if (moved) {
+        tools.rulerTop = dir > 0 ? 48 : Math.max(48, h - 24 - tools.rulerHeight);
+        setTimeout(() => tools.snapRuler?.(), 250); // after the new page has painted
+      }
       return;
     }
     await (dir > 0 ? e.next() : e.prev());
