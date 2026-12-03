@@ -84,7 +84,7 @@
   {#if m.brightness !== null}
     <div class="slider" data-always hidden={!search.matches('reader brightness dim light screen')}>
       <Icon name="brightness" size={20} />
-      <Slider label="Brightness" hideLabel min={0.05} max={1} step={0.01} bind:value={level} oninput={(v) => setMobile('brightness', v)} />
+      <Slider label="Brightness" hideLabel min={0} max={1} step={0.01} bind:value={level} oninput={(v) => setMobile('brightness', v)} />
     </div>
   {/if}
 </Group>

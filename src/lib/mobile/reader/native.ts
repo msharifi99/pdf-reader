@@ -12,9 +12,19 @@ const quiet = (p: Promise<unknown>) => void p.catch((e) => console.debug('[reade
 export function immersive(on: boolean, keepStatusBar: boolean): void {
   if (platform.form !== 'desktop') quiet(core.androidImmersive(on, keepStatusBar));
 }
-/** Window brightness 0..1 while a book is open; null gives it back to the system. */
+/** Window brightness 0..1 (as the user sees it) while a book is open; null gives it back to the system. */
 export function brightness(level: number | null): void {
-  if (platform.form !== 'desktop') quiet(core.androidBrightness(level));
+  if (platform.form !== 'desktop') quiet(core.androidBrightness(level === null ? null : backlight(level)));
+}
+/**
+ * The slider position the way Android's own brightness slider reads it (perceived) → the window's linear backlight
+ * value. Android's slider uses this HLG curve (BrightnessUtils.convertGammaToLinear); without it 5 % of the backlight
+ * already looks like a fifth of the slider.
+ */
+export function backlight(v: number): number {
+  const x = Math.min(1, Math.max(0, v));
+  const [a, b, c] = [0.17883277, 0.28466892, 0.55991073];
+  return Math.min(1, (x <= 0.5 ? (x / 0.5) ** 2 : Math.exp((x - c) / a) + b) / 12);
 }
 /** 'lock' keeps the current orientation, 'system' follows auto-rotate again. §5.4.10 */
 export function lockOrientation(lock: boolean): void {

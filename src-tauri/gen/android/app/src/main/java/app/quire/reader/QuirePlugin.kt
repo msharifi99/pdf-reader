@@ -274,7 +274,7 @@ class QuirePlugin(private val activity: Activity) : Plugin(activity) {
     val level = if (invoke.getArgs().isNull("level")) -1f else invoke.getArgs().optDouble("level", -1.0).toFloat()
     activity.runOnUiThread {
       activity.window.attributes = activity.window.attributes.also {
-        it.screenBrightness = if (level < 0f) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else level.coerceIn(0.01f, 1f)
+        it.screenBrightness = if (level < 0f) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else level.coerceIn(0f, 1f) // 0 = the panel's minimum (the system clamps it), not off
       }
     }
     invoke.resolve()

@@ -42,7 +42,7 @@
   {#if platform.form !== 'desktop'}
     <div class="row bright" class:auto={bright === null} data-testid="reader-brightness">
       <Icon name="brightness" size={20} />
-      <Slider label="Brightness" hideLabel showValue={false} min={0.05} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} bind:value={level} oninput={(v) => setPref('brightness', v)} />
+      <Slider label="Brightness" hideLabel showValue={false} min={0} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} bind:value={level} oninput={(v) => setPref('brightness', v)} />
       <button class="sys" type="button" aria-pressed={bright === null} onclick={() => setPref('brightness', null)}>Auto</button>
     </div>
   {/if}
