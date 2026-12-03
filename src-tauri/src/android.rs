@@ -733,13 +733,18 @@ mod droid {
                 let (app, core) = (app.clone(), core.clone());
                 std::thread::spawn(move || {
                     let allow = app.state::<AllowList>();
-                    let mut paths = vec![];
+                    let (mut paths, mut ids) = (vec![], vec![]);
                     for p in &ev.paths {
                         if let Ok(b) = ingest_copy(&core, Path::new(p), true) {
+                            ids.push(b.id.clone());
                             if let Some(bp) = b.path.filter(|bp| allow.allow(Path::new(bp)).is_ok()) {
                                 paths.push(bp);
                             }
                         }
+                    }
+                    // the book is in the library now: without this the library behind the reader stays stale until a restart
+                    if !ids.is_empty() {
+                        (core.emit)(crate::backend::CoreEvent::LibraryChanged(ids));
                     }
                     if paths.is_empty() {
                         return;
