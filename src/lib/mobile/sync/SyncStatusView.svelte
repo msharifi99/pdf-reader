@@ -135,8 +135,8 @@
   <Row label="Download everything" description="Every book in your library, as space allows" keywords="download all offline">
     <Switch label="Download everything" hideLabel checked={!!rules['sync.downloadEverything']} onchange={(v) => setRule('sync.downloadEverything', v)} />
   </Row>
-  <Row label="Sync in the background" description="Every few hours while Quire is closed" keywords="background battery workmanager">
-    <Switch label="Sync in the background" hideLabel checked={m.backgroundSync} onchange={(v) => setMobile('backgroundSync', v)} />
+  <Row label="Sync automatically" description="While Quire is open: every few minutes, after changes and when the network comes back" keywords="background automatic battery timer">
+    <Switch label="Sync automatically" hideLabel checked={m.backgroundSync} onchange={(v) => setMobile('backgroundSync', v)} />
   </Row>
 </Group>
 
