@@ -25,3 +25,5 @@
 -keep class app.tauri.** { *; }
 -keepclasseswithmembernames class * { native <methods>; }
 -keepattributes *Annotation*
+# ML Kit (barcode scanner) builds its components by reflection from the no-arg constructors of its registrars.
+-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }
