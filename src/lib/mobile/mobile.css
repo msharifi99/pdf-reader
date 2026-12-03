@@ -62,3 +62,26 @@
 /* Chrome is not text: a long-press on a nav label or tile must not start a selection. Content opts back in. */
 :root[data-form] body { -webkit-user-select: none; user-select: none; }
 :root[data-form] :is(input, textarea, [contenteditable]:not([contenteditable='false']), .textLayer, .textLayer *, .q-ocr, .q-ocr *) { -webkit-user-select: text; user-select: text; }
+
+/* The desktop TextField (reused in sheets and panels) gets the mobile field look: radius 12, and the same focus as the
+   mobile search fields (a soft accent ring) instead of the desktop's Fluent underline. Fields with a leading icon are
+   search fields: 48 tall (§2.2 --control-lg). */
+:root[data-form] .field > .box { border-radius: var(--radius-md); }
+:root[data-form] .field:not(.invalid) > .box:focus-within { background: var(--surface-2); box-shadow: 0 0 0 2px var(--accent-soft); }
+:root[data-form] .field > .box:has(> .lead) { height: var(--control-lg); }
+
+/* The desktop highlights panel (AnnotationsPanel), reused in the phone Contents sheet and the tablet Notes panel:
+   text on the gutter like the sheet's title and tabs, chips at touch size (§4 Chip: 32 tall, 48 hit) in one row
+   that scrolls sideways instead of wrapping, colour dots 32 with a 16 swatch. */
+:root[data-form] [data-testid='annotations-panel'] .tools { padding-inline: var(--gutter); }
+:root[data-form] [data-testid='annotations-panel'] .filters { flex-wrap: nowrap; overflow-x: auto; margin: -8px calc(var(--gutter) * -1); padding: 8px var(--gutter); scrollbar-width: none; }
+:root[data-form] [data-testid='annotations-panel'] .kinds { flex-wrap: nowrap; gap: 8px; margin-left: 0; }
+:root[data-form] [data-testid='annotations-panel'] .chip { position: relative; flex: none; height: var(--control-sm); padding: 0 12px; font-size: var(--text-sm); box-shadow: inset 0 0 0 1px var(--border); }
+:root[data-form] [data-testid='annotations-panel'] .chip[aria-pressed='true'] { box-shadow: none; }
+:root[data-form] [data-testid='annotations-panel'] .chip .n { font-size: var(--text-xs); }
+:root[data-form] [data-testid='annotations-panel'] :is(.chip, .cdot)::after { content: ''; position: absolute; inset: -8px 0; }
+:root[data-form] [data-testid='annotations-panel'] .colors { flex: none; gap: 4px; }
+:root[data-form] [data-testid='annotations-panel'] .cdot { position: relative; width: 32px; height: 32px; }
+:root[data-form] [data-testid='annotations-panel'] .cdot::before { width: 16px; height: 16px; }
+:root[data-form] [data-testid='annotations-panel'] .list { padding-inline: calc(var(--gutter) - 8px); }
+:root[data-form] [data-testid='annotations-panel'] .chapter { padding-inline: 8px; }

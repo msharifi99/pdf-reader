@@ -1,13 +1,13 @@
 <script lang="ts">
   // One settings row (DESIGN.md §5.6): label 16 + description 14 muted on the left, the control on the right.
-  // `block` puts the control under the text on phones (segmented controls, sliders); tablets keep it on the right.
+  // `block` puts the control under the text when the row is narrower than 520 dp (phones, and a portrait tablet's
+  // detail pane, where a segmented control beside the label squeezed it to four lines); wider rows keep it on the right.
   // With `onclick` the whole row is a button (pickers, navigation) and shows `value` + a chevron.
   // Rows hide themselves while a settings search doesn't match them (the desktop SettingsSearch context).
   import type { Snippet } from 'svelte';
   import Icon from '../../ui/Icon.svelte';
   import type { IconName } from '../../ui/icons';
   import { useSearch } from '../../settings/search.svelte';
-  import { wide } from '../../platform';
 
   interface Props {
     label: string;
@@ -26,7 +26,6 @@
   let { label, description, keywords, icon, value, block = false, danger = false, disabled = false, onclick, testid, children }: Props = $props();
   const search = useSearch();
   const visible = $derived(search.matches(label, description, keywords));
-  const stacked = $derived(block && !wide());
 </script>
 
 {#snippet text()}
@@ -44,7 +43,7 @@
     {#if children}{@render children()}{:else if !danger}<Icon name="chevron-right" size={20} class="chev" />{/if}
   </button>
 {:else}
-  <div class="m-row" class:stacked hidden={!visible} data-setting={label} data-testid={testid}>
+  <div class="m-row" class:block hidden={!visible} data-setting={label} data-testid={testid}>
     {@render text()}
     {#if value}<span class="value">{value}</span>{/if}
     {#if children}<div class="control">{@render children()}</div>{/if}
@@ -67,9 +66,11 @@
   .m-row[hidden] { display: none; }
   :global(html[data-form='tablet']:not([data-window='compact'])) .m-row { gap: var(--space-6); border-bottom: 1px solid var(--border-soft); }
   :global(html[data-form='tablet']:not([data-window='compact'])) .m-row:last-child { border-bottom: 0; }
-  .stacked { flex-wrap: wrap; row-gap: var(--space-3); padding-bottom: var(--space-4); }
-  .stacked .control { flex: 1 0 100%; }
-  .stacked .control > :global(*) { width: 100%; }
+  .block { flex-wrap: wrap; row-gap: var(--space-3); container-type: inline-size; }
+  @container (max-width: 519px) {
+    .block > .control { flex: 1 0 100%; padding-bottom: var(--space-1-5); }
+    .block > .control > :global(*) { width: 100%; }
+  }
   .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .label { font-size: var(--text-md); line-height: 1.35; }
   .desc { font-size: var(--text-sm); line-height: 1.4; color: var(--muted); }

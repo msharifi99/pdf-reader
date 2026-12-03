@@ -55,7 +55,8 @@
   }
   .cells { display: flex; align-items: center; gap: 6px; }
   span {
-    flex: 0 1 38px;
+    flex: 1 1 0; /* fill the field width on a phone, like the inputs above and below */
+    max-width: 52px;
     min-width: 0;
     height: 52px;
     border-radius: var(--radius-sm);
