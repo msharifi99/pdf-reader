@@ -7,6 +7,7 @@
   import { onMount, untrack, type Component } from 'svelte';
   import { cubicInOut } from 'svelte/easing';
   import { haptic, installPlatform, installSystemBars, platform, back, wide } from '../platform';
+  import { installPairLinks } from './sync/pairPrefill.svelte';
   import { core, coreMode } from '../core/core';
   import { commands, contextStack, defineCommand, keymap } from '../commands';
   import { engineKindFor } from '../engines/sniff';
@@ -146,6 +147,7 @@
         defineCommand('app.toggleFullscreen', () => {}, () => false),
       ]),
     );
+    offs.push(installPairLinks()); // quire://pair deep links (QR from the server's Devices page): prefill only
     offs.push(installDragDrop()); // also "open with" / share intents while running (onOpenFiles)
     offs.push(commands.onError((err, cmd) => reportError(err, cmd ? `Couldn’t ${cmd.title.toLowerCase()}.` : undefined)));
     back.setRoot(rootBack, () => nav.tab !== 'library');

@@ -973,9 +973,14 @@ the rail's status item opens it).
 - **Pair this phone** (primary, full width, 48). While pairing: "Pairing…" with a spinner in the button. Errors under the
   code: "That code didn’t work. Codes last 10 minutes; get a new one." / "Can’t reach quire.example.com. Check the
   address and your connection." / "Too many tries. Wait a minute." (PRD rate limit).
-- "Or scan the QR code on that page with your camera" (muted): the web UI's pairing page also shows a QR code of
-  `quire://pair?server=…&code=…`; the system camera opens it as a deep link that lands here, prefilled (needs a small web
-  UI addition, see §11).
+- **Scan QR code** (subtle button above the Server field; Android only): the web UI's pairing page shows a QR code of
+  `quire://pair?server=<origin>&code=<code>` next to the typed code. The button opens the camera scanner (asks for the
+  camera permission the first time; if it is refused: "Quire needs the camera to scan. Allow it in Android settings, or
+  type the code instead."). The system camera app opens the same link, which lands here too. Either way the link is
+  validated (scheme `quire`, host `pair`, an http(s) server, a code in the pairing alphabet) and only **prefills the
+  Server and the 8 code boxes and focuses Pair this phone**: it never pairs by itself, because a link from anywhere
+  could point the phone at a stranger's server. An invalid link shows "That isn’t a Quire pairing link." and changes
+  nothing. On an already paired phone the link opens this screen with "This device is already paired…" (no re-pair).
 - Success: the screen cross-fades to the status view; the library starts listing Synced Books; first-pair matching of
   existing books by SHA-256 (PRD 5) runs in the background with a line in the status card: "Matching your books… 120 of
   214".
@@ -1317,7 +1322,7 @@ everywhere; no ALL-CAPS buttons (caps only in section labels).
 
 1. **QR pairing: yes.** The server web UI's pairing page shows a QR code (`quire://pair?server=…&code=…`) next to the
    typed code. The phone's Sync screen has **Scan QR code**, and scanning with the system camera opens Quire through the
-   `quire://pair` link; both fill the server and code and pair. Typing the code stays.
+   `quire://pair` link; both fill the server and code and focus Pair (the user taps it; nothing pairs by itself). Typing the code stays.
 2. **Volume keys default: off** (as designed).
 3. **Storage limit default: 4 GB** (as designed).
 4. **Background sync: no WorkManager job.** The phone syncs while Quire is open (start, resume, network regained, timer);

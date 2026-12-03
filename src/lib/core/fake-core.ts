@@ -49,6 +49,8 @@ const FAKE_DICTIONARY: Record<string, { pos: string; text: string; examples: str
 
 export function createFakeRuntime(): CoreRuntime {
   const openFiles: Listener<string[]> = new Set();
+  let nextScan: { text: string } | { denied: true } | null = null;
+  let scanSet = false;
   const maxHover: Listener<boolean> = new Set();
   const libChanged: Listener<string[]> = new Set();
   const ingest: Listener<{ done: number; total: number }> = new Set();
@@ -650,6 +652,10 @@ export function createFakeRuntime(): CoreRuntime {
     requestFlush: () => flushReq.forEach((cb) => cb()),
     emitLibraryChanged: (ids: string[] = []) => announce(ids),
     setLaunchFiles: (paths: string[]) => (launchFiles = paths),
+    /** The pairing form's "Scan QR code": the button shows once a result is set; the next scan returns it ({denied: true} = camera permission refused, null = cancelled). */
+    setNextScan: (s: { text: string } | { denied: true } | null) => ((nextScan = s), (scanSet = true)),
+    scanAvailable: () => scanSet,
+    nextScan: () => nextScan,
     /** Stand-in for Windows OCR: gets the page request plus its RGBA pixels, returns words (boxes normalised 0..1). Default: no words. */
     setOcr: (fn: typeof ocrHook) => (ocrHook = fn),
     /** Is the (fake) indexer paused because a book is being read? */

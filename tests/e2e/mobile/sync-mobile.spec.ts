@@ -52,3 +52,68 @@ test('storage limit steps and unpair returns to the form', async ({ page, form }
   await expect(vis(page, 'sync-pair')).toBeVisible();
   expect((await status(page)).state).toBe('off');
 });
+
+// QR pairing: a quire://pair link or a scan only prefills the form; nothing is sent until Pair is tapped.
+const LINK = 'quire://pair?server=https%3A%2F%2Fquire.example.com&code=K7QM2XWP';
+const emitLink = (page: Page, url: string) => page.evaluate((u) => (globalThis as any).__QUIRE_FAKE__.emitOpenFiles([u]), url);
+const pairCalls = (page: Page) => page.evaluate(() => (globalThis as any).__pairCalls as number);
+async function countPairs(page: Page) {
+  await page.evaluate(() => {
+    const api = (globalThis as any).__QUIRE_FAKE__.api;
+    const orig = api.syncPair;
+    (globalThis as any).__pairCalls = 0;
+    api.syncPair = (...a: unknown[]) => (((globalThis as any).__pairCalls += 1), orig(...a));
+  });
+}
+
+test('a pair link prefills the form, focuses Pair and sends nothing until tapped', async ({ page, form }) => {
+  await boot(page, form);
+  await countPairs(page);
+  await emitLink(page, LINK);
+  await expect(vis(page, 'sync-pair')).toBeVisible();
+  await expect(vis(page, 'pair-server')).toHaveValue('https://quire.example.com');
+  await expect(vis(page, 'pair-code')).toHaveValue('K7QM2XWP');
+  await expect(vis(page, 'pair-submit')).toBeFocused();
+  expect(await pairCalls(page)).toBe(0);
+  expect((await status(page)).state).toBe('off');
+  await vis(page, 'pair-submit').click();
+  await expect(vis(page, 'sync-status')).toBeVisible();
+  expect(await pairCalls(page)).toBe(1);
+});
+
+test('an invalid link shows an error and changes nothing', async ({ page, form }) => {
+  await boot(page, form);
+  await emitLink(page, 'quire://pair?server=javascript%3Aalert(1)&code=K7QM2XWP');
+  await expect(page.getByText('That isn’t a Quire pairing link.')).toBeVisible();
+  await expect(page.getByTestId('mobile-sync')).toHaveCount(0);
+});
+
+test('a pair link on a paired phone opens Sync with a note and does not re-pair', async ({ page, form }) => {
+  await boot(page, form);
+  await pair(page);
+  await expect(vis(page, 'sync-status')).toBeVisible();
+  await countPairs(page);
+  await emitLink(page, LINK);
+  await expect(page.getByText(/already paired/)).toBeVisible();
+  await expect(vis(page, 'sync-status')).toBeVisible();
+  expect(await pairCalls(page)).toBe(0);
+});
+
+test('Scan QR code prefills from a scan result; denied camera shows a message', async ({ page, form }) => {
+  await boot(page, form);
+  await page.evaluate(() => (globalThis as any).__QUIRE_FAKE__.setNextScan({ denied: true }));
+  await page.evaluate(() => (globalThis as any).__QUIRE_MOBILE__.openSync());
+  await vis(page, 'pair-scan').click();
+  await expect(vis(page, 'pair-scan-note')).toContainText('camera');
+  await page.evaluate((u) => (globalThis as any).__QUIRE_FAKE__.setNextScan({ text: u }), LINK);
+  await vis(page, 'pair-scan').click();
+  await expect(vis(page, 'pair-code')).toHaveValue('K7QM2XWP');
+  await expect(vis(page, 'pair-submit')).toBeFocused();
+});
+
+test('no Scan button without a scanner (fake core, desktop-like)', async ({ page, form }) => {
+  await boot(page, form);
+  await page.evaluate(() => (globalThis as any).__QUIRE_MOBILE__.openSync());
+  await expect(vis(page, 'sync-pair')).toBeVisible();
+  await expect(vis(page, 'pair-scan')).toHaveCount(0);
+});

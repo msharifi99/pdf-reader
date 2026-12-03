@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   // Pairing (DESIGN.md §5.7, PRD stories 1–2): server address, the one-time code from the server's web page, and a
   // name for this device. The same core command as the desktop (`syncPair`).
   import { Button } from '../../ui';
@@ -12,6 +13,8 @@
   import CodeInput from './CodeInput.svelte';
   import { applyMobileDefaults, deviceModel, nativeDeviceModel } from './defaults';
   import { host } from './status';
+  import { prefill, acceptPairLink } from './pairPrefill.svelte';
+  import { canScan, scanQr, scanner, cancelScanning } from './scanner.svelte';
 
   const search = useSearch();
   const device = platform.form === 'tablet' ? 'tablet' : 'phone';
@@ -24,6 +27,38 @@
   void nativeDeviceModel().then((m) => m && name === guessed && (name = m));
   let pairing = $state(false);
   let error = $state('');
+  let scanNote = $state('');
+  let form: HTMLFormElement | undefined = $state();
+  const scannable = canScan();
+
+  // A pairing link or scan fills the form and puts focus on Pair; it never pairs by itself.
+  $effect(() => {
+    const link = prefill.link;
+    if (!link) return;
+    prefill.link = null;
+    server = link.server;
+    code = link.code;
+    error = scanNote = '';
+    void tick().then(() => form?.querySelector<HTMLElement>('[data-testid="pair-submit"]')?.focus());
+  });
+
+  /** Move the overlay to <body>: a pushed screen may be transformed, which would break `position: fixed`. */
+  function toBody(node: HTMLElement) {
+    document.body.appendChild(node);
+    return { destroy: () => node.remove() };
+  }
+
+  async function scan() {
+    scanNote = '';
+    try {
+      const r = await scanQr();
+      if (!r) return;
+      if ('denied' in r) scanNote = 'Quire needs the camera to scan. Allow it in Android settings, or type the code instead.';
+      else scanNote = acceptPairLink(r.text) ?? '';
+    } catch {
+      scanNote = 'Couldn’t open the camera. Type the code instead.';
+    }
+  }
 
   const ready = $derived(server.trim().length > 2 && code.length === 8 && name.trim().length > 0);
 
@@ -57,12 +92,26 @@
   }
 </script>
 
-<form class="pair" onsubmit={(e) => (e.preventDefault(), void pair())} data-testid="sync-pair" data-always hidden={!search.matches('pair sync server code device quire')}>
+{#if scanner.active}
+  <div class="scan-overlay" use:toBody data-testid="scan-overlay">
+    <div class="top"><Button variant="ghost" icon="close" onclick={cancelScanning} data-testid="scan-cancel">Cancel</Button></div>
+    <div class="frame" aria-hidden="true"></div>
+    <p class="aim">Point the camera at the QR code on your server’s Devices page.</p>
+  </div>
+{/if}
+
+<form class="pair" bind:this={form} onsubmit={(e) => (e.preventDefault(), void pair())} data-testid="sync-pair" data-always hidden={!search.matches('pair sync server code device quire')}>
   <div class="intro">
     <div class="art"><Icon name="devices" size={28} /></div>
     <h2>One library on every device</h2>
     <p>Pair this {device} with your Quire Server to see every book, and to keep your place, highlights and notes in step with your other devices. Reading never needs the network.</p>
   </div>
+  {#if scannable}
+    <div class="f scan">
+      <Button variant="subtle" size="lg" full icon="qr" type="button" onclick={scan} data-testid="pair-scan">Scan QR code</Button>
+      {#if scanNote}<p class="error" role="alert" data-testid="pair-scan-note"><Icon name="warning" size={16} />{scanNote}</p>{/if}
+    </div>
+  {/if}
   <div class="f">
     <Field label="Server" icon="globe" bind:value={server} placeholder="quire.example.com" inputmode="url" autocapitalize="off" autocomplete="url" spellcheck={false} enterkeyhint="next" testid="pair-server" />
   </div>
@@ -86,6 +135,15 @@
 </form>
 
 <style>
+  /* the camera sits behind a transparent webview while scanning: paint nothing but the overlay */
+  :global(html[data-scanning]), :global(html[data-scanning] body) { background: transparent !important; }
+  :global(html[data-scanning] body *) { visibility: hidden !important; }
+  :global(html[data-scanning] .scan-overlay), :global(html[data-scanning] .scan-overlay *) { visibility: visible !important; }
+  :global(.scan-overlay) { position: fixed; inset: 0; z-index: 2000; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; color: #fff; }
+  :global(.scan-overlay .top) { justify-self: stretch; padding: calc(var(--inset-top, 0px) + 8px) 8px 24px; background: linear-gradient(rgba(0, 0, 0, 0.6), transparent); }
+  :global(.scan-overlay .top .btn) { color: #fff !important; }
+  :global(.scan-overlay .frame) { align-self: center; width: min(70vw, 320px); aspect-ratio: 1; border: 3px solid rgba(255, 255, 255, 0.9); border-radius: 20px; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.35); }
+  :global(.scan-overlay .aim) { margin: 0; justify-self: stretch; padding: 24px 24px calc(var(--inset-bottom, 0px) + 32px); text-align: center; font-size: var(--text-md); background: linear-gradient(transparent, rgba(0, 0, 0, 0.6)); }
   .pair[hidden] { display: none; }
   .intro { padding: var(--space-2) 0 var(--space-6); }
   .art { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: var(--space-4); border-radius: 16px; background: var(--accent-soft); color: var(--accent); }

@@ -8,6 +8,7 @@ import { openDocument } from '../stores/app.svelte';
 import { commands } from '../commands';
 import { presentError } from './errors.svelte';
 import { toast } from '../ui';
+import { isDeepLink, routeDeepLink } from './deeplink';
 
 declare global {
   interface Window {
@@ -102,7 +103,9 @@ async function openById(id: string, locator?: Locator | null): Promise<void> {
 export async function bootOpen(): Promise<void> {
   const boot = window.__QUIRE_BOOT__;
   if (boot?.bookId) return openById(boot.bookId, boot.locator);
-  const files = await core.takeLaunchFiles();
+  const all = await core.takeLaunchFiles();
+  const files = all.filter((f) => !isDeepLink(f));
+  all.filter(isDeepLink).forEach(routeDeepLink);
   if (files[0]) {
     await openDocument(files[0]);
     return;
@@ -205,7 +208,8 @@ export function installDragDrop(): () => void {
   // second launch, Explorer "Open with", native drops
   void coreEvents.onOpenFiles((paths) => {
     win.dragging = false;
-    if (paths[0]) void openDocument(paths[0]);
+    if (isDeepLink(paths[0])) routeDeepLink(paths[0]);
+    else if (paths[0]) void openDocument(paths[0]);
   }).then((un) => offs.push(un));
   return () => offs.forEach((f) => f());
 }

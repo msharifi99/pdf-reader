@@ -92,6 +92,7 @@ export function openSettings(section: string | null = null): void {
 
 export function openSync(): void {
   if (wide()) return openSettings('sync');
+  if (nav.screens.some((x) => x.id === 'sync')) return;
   pushScreen('sync', loadSync);
 }
 
