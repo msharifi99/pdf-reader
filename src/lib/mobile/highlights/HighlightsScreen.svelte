@@ -173,7 +173,7 @@
     hideLabel
     icon="search"
     type="search"
-    placeholder={all ? `Search ${all.toLocaleString()} highlights and notes` : 'Search highlights and notes'}
+    placeholder={all ? `Search ${all === 1 ? '1 highlight' : `${all.toLocaleString()} highlights`} and notes` : 'Search highlights and notes'}
     enterkeyhint="search"
     autocomplete="off"
     clearable

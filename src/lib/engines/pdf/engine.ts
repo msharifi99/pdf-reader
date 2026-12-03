@@ -472,7 +472,8 @@ export class PdfEngine implements Engine {
       root.scrollLeft = pointAnchor.fx * inner.offsetWidth - point.cx;
     } else {
       root.scrollTop = anchor.end ? root.scrollHeight - root.clientHeight : scrollTopFor(L, anchor.page, anchor.y);
-      if (!pointAnchor) root.scrollLeft = Math.max(0, centerFrac * inner.offsetWidth - root.clientWidth / 2);
+      // in a fit mode the centre is the page's own (rows are centred in the widest page's width); after a resize the old centre is measured against the new viewport and lands off to one side
+      if (!pointAnchor) root.scrollLeft = Math.max(0, (this.pres.fit === 'custom' ? centerFrac * inner.offsetWidth : inner.offsetWidth / 2) - root.clientWidth / 2);
     }
     if (this.zoom !== prevZoom) {
       this.beginSettle();
