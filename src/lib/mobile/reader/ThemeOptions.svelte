@@ -12,7 +12,8 @@
   import type { PageTint } from '../../engines/types';
   import type { ReaderCtx } from './state.svelte';
 
-  let { r }: { r: ReaderCtx } = $props();
+  // wrap: the tablet popover lays the tiles out in a grid (no sideways scrolling in a 400 dp popover)
+  let { r, wrap = false }: { r: ReaderCtx; wrap?: boolean } = $props();
   const s = $derived(r.session);
   const themes = $derived(allThemes());
   const current = $derived(activeTheme());
@@ -33,15 +34,15 @@
 </script>
 
 <div class="theme" data-testid="theme-options">
-  <div class="tiles" role="radiogroup" aria-label="Theme" data-no-sheet-drag>
+  <div class="tiles" class:wrap role="radiogroup" aria-label="Theme" data-no-sheet-drag>
     {#each themes as t (t.id)}
       <div class="tile"><ThemeCard theme={t} selected={t.id === current.id} onselect={() => pick(t.id)} /></div>
     {/each}
   </div>
   {#if platform.form !== 'desktop'}
-    <div class="row" data-testid="reader-brightness">
+    <div class="row bright" class:auto={bright === null} data-testid="reader-brightness">
       <Icon name="brightness" size={20} />
-      <Slider label="Brightness" hideLabel min={0.05} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} bind:value={level} oninput={(v) => setPref('brightness', v)} />
+      <Slider label="Brightness" hideLabel showValue={false} min={0.05} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} bind:value={level} oninput={(v) => setPref('brightness', v)} />
       <button class="sys" type="button" aria-pressed={bright === null} onclick={() => setPref('brightness', null)}>Auto</button>
     </div>
   {/if}
@@ -72,6 +73,8 @@
     touch-action: pan-x;
   }
   .tile { flex: none; width: 112px; }
+  .tiles.wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 16px; overflow: visible; touch-action: auto; }
+  .wrap .tile { width: auto; }
   .row {
     min-height: 56px;
     display: flex;
@@ -82,6 +85,13 @@
     font-size: var(--text-md);
   }
   .row > :global(*:first-child) { flex: 1; }
-  .sys { min-height: 40px; padding: 0 12px; border-radius: var(--radius-pill, 20px); font-size: var(--text-sm); color: var(--text-muted); }
-  .sys[aria-pressed='true'] { color: var(--accent); }
+  /* brightness: a 20 dp glyph, the slider takes the line, Auto at the end */
+  .bright { gap: 12px; }
+  .bright > :global(svg:first-child) { flex: none; color: var(--muted); }
+  .bright > :global(.slider) { flex: 1; min-width: 0; transition: opacity var(--dur-fast) var(--ease-out); }
+  .auto > :global(.slider) { opacity: 0.5; } /* the system is in charge until the slider moves */
+  /* a chip (§4): 32 tall, 48 hit, accent-soft when it is the one in charge */
+  .sys { flex: none; position: relative; height: var(--control-sm); padding: 0 14px; border-radius: var(--radius-full); box-shadow: inset 0 0 0 1px var(--border); font-size: var(--text-sm); font-weight: 500; color: var(--muted); }
+  .sys::before { content: ''; position: absolute; inset: -8px 0; }
+  .sys[aria-pressed='true'] { background: var(--accent-soft); box-shadow: none; color: var(--text); }
 </style>

@@ -200,4 +200,9 @@
   }
   .tool:active { color: var(--text); }
   .tool.on { color: var(--accent); }
+  /* Landscape (§5.4.10): 412 dp of height can't spare 236 for the bottom bar. The chapter row goes (the top bar's
+     subtitle already names the chapter) and the tools put their labels beside the icon: 124 dp instead of 180. */
+  :global(html[data-orientation='landscape']) .chapter-row { display: none; }
+  :global(html[data-orientation='landscape']) .tools { height: var(--touch); }
+  :global(html[data-orientation='landscape']) .tool { grid-auto-flow: column; justify-content: center; gap: 8px; font-size: var(--text-sm); }
 </style>

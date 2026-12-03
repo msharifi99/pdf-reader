@@ -724,6 +724,11 @@ Follows the system's auto-rotate. More › **Lock rotation** pins the current or
 closed (a `rotate-lock` pill appears for 2 s: "Rotation locked"). The Locator is kept across rotation; reflow re-lays
 out once after the rotation animation ends.
 
+**Phone landscape chrome.** A landscape phone has about 412 dp of height, and the portrait bottom bar (chapter row,
+scrubber, labels, tool row: 180 dp + inset) plus the top bar would cover more than half the page. In landscape the
+chapter row is dropped (the top bar's subtitle already names the chapter) and the tool row is 48 dp with each label beside
+its icon instead of under it, so the bottom bar is 124 dp. Everything else is unchanged.
+
 #### 5.4.11 In-book search
 
 - **Phone**: the top bar turns into a search field (autofocus, IME "Search"); results fill a sheet below it at the
@@ -851,8 +856,8 @@ From the Listen tool (reads from the top of the current page) or the selection m
 
 - Word highlighting: the spoken word gets `--accent-soft`, the sentence a faint `--hover` wash. Pages turn on their own
   (SPEC 82); chrome stays hidden.
-- **Mini player** (phone): a floating pill 56 tall, centred, 16 dp above the status line, `--chrome-bg-over`, 1 px
-  `--border`, `--shadow-3`, radius full: `skip-back` (previous sentence) · **play/pause** (40 dp accent circle) ·
+- **Mini player** (phone): a floating pill 56 tall, centred, 16 dp above the status line, `--flyout-bg` (opaque, like the selection menu: at
+  95 % `--bg` the words under the pill ghost through its icons), 1 px `--border`, `--shadow-3`, radius full: `skip-back` (previous sentence) · **play/pause** (40 dp accent circle) ·
   `skip-forward` · "1.1×" (speed, tap cycles 0.8 / 1.0 / 1.1 / 1.25 / 1.5 / 2.0) · `close`. Tapping the pill's body
   expands the **player sheet**: voice (rows of the system TTS voices for the book's language, with a play sample),
   speed slider (0.5–3.0), **Stop after**: Off · End of chapter · 15 · 30 · 60 min (a mobile addition for bedtime

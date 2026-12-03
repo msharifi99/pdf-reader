@@ -32,7 +32,7 @@
     align-items: center;
     height: 56px;
     padding: 0 4px;
-    background: var(--chrome-bg-over);
+    background: var(--flyout-bg); /* opaque: it floats over text, which must not ghost through (§5.4.17) */
     border: 1px solid var(--border);
     border-radius: var(--radius-full);
     box-shadow: var(--shadow-3);

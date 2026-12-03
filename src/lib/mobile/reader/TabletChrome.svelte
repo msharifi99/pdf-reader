@@ -70,7 +70,7 @@
       {/if}
       <Popover label="Theme" bind:open={theme.open} placement="bottom-end">
         {#snippet trigger(attrs)}<IconButton {...attrs} icon="theme" label="Theme" pressed={theme.open} data-testid="tool-theme" />{/snippet}
-        <div class="theme-pop"><ThemeOptions {r} /></div>
+        <div class="theme-pop"><ThemeOptions {r} wrap /></div>
       </Popover>
       <IconButton icon="speaker" label="Listen" onclick={run('reader.readAloud')} data-testid="tool-listen" />
       <IconButton icon="annotations" label="Notes" pressed={r.right === 'notes'} onclick={run('reader.openNotes')} data-testid="tool-notes" />
@@ -154,5 +154,5 @@
   .pages { flex: none; font-size: var(--text-sm); font-variant-numeric: tabular-nums; height: 48px; }
   .pages span { color: var(--muted); }
   .left { flex: none; font-size: var(--text-xs); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .theme-pop { width: 380px; padding-top: 12px; }
+  .theme-pop { width: 400px; padding-top: 12px; }
 </style>
